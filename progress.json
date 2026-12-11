@@ -28,8 +28,8 @@
         "assets/rate-limiting-algorithms.jpg",
         "assets/distributed-api-gateway-hld.jpg"
       ],
-      "issue_number": null,
-      "issue_url": null
+      "issue_number": 1,
+      "issue_url": "https://github.com/dteran24/system-design-lab/issues/1"
     }
   ]
 }
