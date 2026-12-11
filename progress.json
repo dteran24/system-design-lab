@@ -1,7 +1,7 @@
 {
   "last_updated": "2026-12-10",
-  "next_week": 2,
-  "completed_weeks": [1],
+  "next_week": 3,
+  "completed_weeks": [1, 2],
   "weak_spots": [],
   "used_resource_urls": [
     "https://www.youtube.com/watch?v=VzW41m4USGs",
@@ -12,7 +12,15 @@
     "https://blog.cloudflare.com/counting-things-a-lot-of-different-things/",
     "https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting",
     "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/",
-    "https://www.hellointerview.com/learn/system-design/deep-dives/api-gateway"
+    "https://www.hellointerview.com/learn/system-design/deep-dives/api-gateway",
+    "https://www.youtube.com/watch?v=1NngTUYPdpI",
+    "https://www.youtube.com/watch?v=fmT5nlEkl3U",
+    "https://www.youtube.com/watch?v=ULgXBImWVWQ",
+    "https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf",
+    "https://engineering.fb.com/2013/04/15/core-infra/scaling-memcache-at-facebook/",
+    "https://aws.amazon.com/builders-library/caching-challenges-and-strategies/",
+    "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/",
+    "https://www.hellointerview.com/learn/system-design/core-concepts/caching"
   ],
   "drops": [
     {
@@ -30,6 +38,22 @@
       ],
       "issue_number": 1,
       "issue_url": "https://github.com/dteran24/system-design-lab/issues/1"
+    },
+    {
+      "week": 2,
+      "slug": "week-02",
+      "published_at": "2026-12-10",
+      "burn_mode": "standard",
+      "building_block": "Caching Patterns & Eviction",
+      "case_study": "Distributed Multi-Tenant Cache (Memcached / Redis)",
+      "summary": "Cache-Aside vs. Write-Through, LRU vs. LFU scan resistance, Meta Lease Tokens & Gutter Pools, CDC binlog invalidation, and bimodal DB overload sizing.",
+      "pages_url": "https://dteran24.github.io/system-design-lab/weeks/week-02/",
+      "diagrams": [
+        "assets/caching-patterns-eviction.jpg",
+        "assets/distributed-cache-hld.jpg"
+      ],
+      "issue_number": null,
+      "issue_url": null
     }
   ]
 }
