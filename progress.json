@@ -1,0 +1,35 @@
+{
+  "last_updated": "2026-12-10",
+  "next_week": 2,
+  "completed_weeks": [1],
+  "weak_spots": [],
+  "used_resource_urls": [
+    "https://www.youtube.com/watch?v=VzW41m4USGs",
+    "https://www.youtube.com/watch?v=dpEOhfEEoyw",
+    "https://www.youtube.com/watch?v=2EKU8zCQAow",
+    "https://www.youtube.com/watch?v=gVVDo2h6DwA",
+    "https://stripe.com/blog/rate-limiters",
+    "https://blog.cloudflare.com/counting-things-a-lot-of-different-things/",
+    "https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting",
+    "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/",
+    "https://www.hellointerview.com/learn/system-design/deep-dives/api-gateway"
+  ],
+  "drops": [
+    {
+      "week": 1,
+      "slug": "week-01",
+      "published_at": "2026-12-10",
+      "burn_mode": "standard",
+      "building_block": "Rate Limiting & Load Shedding",
+      "case_study": "Distributed API Gateway",
+      "summary": "Atomic Redis Lua rate limiting, L1 token batching, data-plane vs. control-plane isolation, and Stripe/Cloudflare/Envoy production resilience patterns.",
+      "pages_url": "https://dteran24.github.io/system-design-lab/weeks/week-01/",
+      "diagrams": [
+        "assets/rate-limiting-algorithms.jpg",
+        "assets/distributed-api-gateway-hld.jpg"
+      ],
+      "issue_number": null,
+      "issue_url": null
+    }
+  ]
+}

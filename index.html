@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Design Lab — Senior SWE (L5 / E5)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark">L5 / E5 Lab</span>
+        <h2 class="brand-title">System Design Lab</h2>
+      </div>
+      <nav class="header-links">
+        <a href="#latest">Latest Drop</a>
+        <a href="#curriculum">16-Week Curriculum</a>
+        <a href="https://github.com/dteran24/system-design-lab" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/dteran24/system-design-lab/issues?q=is%3Aissue+label%3Aweekly-drop" target="_blank" rel="noopener">Weekly Checklists</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-eyebrow">Automated Weekly Architecture Study Packs</div>
+      <h1 id="hero-title">Senior SWE (L5 / E5) System Design Lab</h1>
+      <p class="hero-sub" id="hero-subtitle">
+        A 16-week paired curriculum combining core distributed-systems building blocks with end-to-end High-Level Design case studies, interactive simulators, capacity calculators, and timed L5 interview drills.
+      </p>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Published Weeks</div>
+          <div class="stat-value" id="stat-published">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Next Scheduled Drop</div>
+          <div class="stat-value" id="stat-next">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Verified Resources</div>
+          <div class="stat-value" id="stat-resources">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tracked Weak Spots</div>
+          <div class="stat-value" id="stat-weakspots">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="latest">
+      <div class="section-header">
+        <h2 class="section-title">Latest Weekly Drop</h2>
+        <span class="section-meta" id="last-updated">Loading progress...</span>
+      </div>
+      <div id="featured-container"></div>
+      <div id="weak-spots-container"></div>
+    </section>
+
+    <section class="section" id="curriculum">
+      <div class="section-header">
+        <h2 class="section-title">16-Week Paired Curriculum</h2>
+        <div class="filter-bar">
+          <button class="filter-btn active" data-filter="all">All (16)</button>
+          <button class="filter-btn" data-filter="published">Published</button>
+          <button class="filter-btn" data-filter="upcoming">Upcoming</button>
+        </div>
+      </div>
+      <div class="curriculum-grid" id="curriculum-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Maintained for <strong>dteran24/system-design-lab</strong> · Senior SWE (L5 / E5) Track</span>
+      <span>Hydrated live from <code>curriculum.json</code> &amp; <code>progress.json</code></span>
+    </div>
+  </footer>
+
+  <script>
+    (async function initPortal() {
+      try {
+        const [currRes, progRes] = await Promise.all([
+          fetch('curriculum.json'),
+          fetch('progress.json')
+        ]);
+        const curriculum = await currRes.json();
+        const progress = await progRes.json();
+
+        const completedSet = new Set(progress.completed_weeks || []);
+        const dropsByWeek = new Map((progress.drops || []).map(d => [d.week, d]));
+        const latestDrop = (progress.drops || []).slice().sort((a, b) => b.week - a.week)[0];
+
+        // Stats
+        document.getElementById('stat-published').textContent = `${completedSet.size} / ${curriculum.total_weeks}`;
+        document.getElementById('stat-next').textContent = progress.next_week <= curriculum.total_weeks ? `Week ${String(progress.next_week).padStart(2, '0')}` : 'Complete';
+        document.getElementById('stat-resources').textContent = String((progress.used_resource_urls || []).length);
+        document.getElementById('stat-weakspots').textContent = String((progress.weak_spots || []).length);
+        document.getElementById('last-updated').textContent = progress.last_updated ? `Last updated: ${progress.last_updated}` : '';
+
+        // Featured Drop
+        const featuredEl = document.getElementById('featured-container');
+        if (latestDrop) {
+          const weekMeta = curriculum.weeks.find(w => w.week === latestDrop.week) || {};
+          const tagsHtml = (weekMeta.focus_tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+          const previewImg = (latestDrop.diagrams && latestDrop.diagrams[0]) ? `weeks/${latestDrop.slug}/${latestDrop.diagrams[0]}` : '';
+          const issueBtn = latestDrop.issue_url
+            ? `<a class="btn btn-secondary" href="${latestDrop.issue_url}" target="_blank" rel="noopener">Checklist Issue #${latestDrop.issue_number}</a>`
+            : '';
+
+          featuredEl.innerHTML = `
+            <article class="featured-card">
+              <div>
+                <span class="badge">Week ${String(latestDrop.week).padStart(2, '0')} · ${latestDrop.burn_mode === 'heavy' ? 'Heavy Burn' : 'Standard Drop'}</span>
+                <h3 class="featured-title">${latestDrop.building_block} + ${latestDrop.case_study}</h3>
+                <p class="featured-desc">${latestDrop.summary || 'Interactive slide deck, live capacity simulator, flashcards, deep-dive study guide, and Senior SWE timed assignment.'}</p>
+                <div class="tag-list">${tagsHtml}</div>
+                <div class="btn-row">
+                  <a class="btn btn-primary" href="weeks/${latestDrop.slug}/">Launch Interactive App &rarr;</a>
+                  <a class="btn btn-secondary" href="https://github.com/dteran24/system-design-lab/blob/main/weeks/${latestDrop.slug}/README.md" target="_blank" rel="noopener">Study Guide (MD)</a>
+                  <a class="btn btn-secondary" href="https://github.com/dteran24/system-design-lab/blob/main/weeks/${latestDrop.slug}/assignment.md" target="_blank" rel="noopener">L5 Assignment</a>
+                  ${issueBtn}
+                </div>
+              </div>
+              ${previewImg ? `<div class="featured-preview"><a href="weeks/${latestDrop.slug}/"><img src="${previewImg}" alt="${latestDrop.building_block} architecture diagram" loading="lazy" /></a></div>` : ''}
+            </article>
+          `;
+        } else {
+          featuredEl.innerHTML = `<div class="featured-card"><p>No drops published yet. Run the weekly drop automation to publish Week 01.</p></div>`;
+        }
+
+        // Weak Spots
+        if (progress.weak_spots && progress.weak_spots.length > 0) {
+          document.getElementById('weak-spots-container').innerHTML = `
+            <div class="weak-spots-box">
+              <div class="stat-label">Active Spaced-Repetition Weak Spots</div>
+              <div class="tag-list" style="margin: 8px 0 0;">
+                ${progress.weak_spots.map(w => `<span class="tag">${w}</span>`).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        // Curriculum Grid
+        const gridEl = document.getElementById('curriculum-grid');
+        function renderGrid(filter = 'all') {
+          const items = curriculum.weeks.filter(w => {
+            const isPub = completedSet.has(w.week);
+            if (filter === 'published') return isPub;
+            if (filter === 'upcoming') return !isPub;
+            return true;
+          });
+
+          gridEl.innerHTML = items.map(w => {
+            const isPub = completedSet.has(w.week);
+            const drop = dropsByWeek.get(w.week);
+            const slug = w.slug;
+            const tags = (w.focus_tags || []).slice(0, 4).map(t => `<span class="tag">${t}</span>`).join('');
+            return `
+              <article class="week-card ${isPub ? 'published' : 'upcoming'}">
+                <div>
+                  <div class="week-card-top">
+                    <span class="week-num">WEEK ${String(w.week).padStart(2, '0')}</span>
+                    <span class="badge ${isPub ? 'badge-teal' : 'badge-muted'}">${isPub ? 'Published' : 'Upcoming'}</span>
+                  </div>
+                  <h3>${w.building_block}</h3>
+                  <p class="week-case"><strong>Case Study:</strong> ${w.case_study}</p>
+                  <div class="tag-list">${tags}</div>
+                </div>
+                <div class="week-footer">
+                  ${isPub
+                    ? `<a href="weeks/${slug}/">Open Interactive App &rarr;</a>
+                       <a href="https://github.com/dteran24/system-design-lab/blob/main/weeks/${slug}/assignment.md" target="_blank" rel="noopener">Assignment</a>`
+                    : `<span style="color: var(--muted); font-weight: 500;">Scheduled in curriculum</span>`
+                  }
+                </div>
+              </article>
+            `;
+          }).join('');
+        }
+
+        renderGrid('all');
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderGrid(btn.dataset.filter);
+          });
+        });
+      } catch (err) {
+        document.getElementById('featured-container').innerHTML =
+          `<div class="featured-card"><p>Unable to load curriculum/progress JSON (${err.message}). If opening locally, serve via HTTP or open on GitHub Pages.</p></div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

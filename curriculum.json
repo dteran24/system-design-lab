@@ -1,0 +1,119 @@
+{
+  "title": "Senior SWE (L5 / E5) System Design Lab",
+  "subtitle": "16-Week Paired Building Block + High-Level Design Curriculum",
+  "total_weeks": 16,
+  "weeks": [
+    {
+      "week": 1,
+      "slug": "week-01",
+      "building_block": "Rate Limiting & Load Shedding",
+      "case_study": "Distributed API Gateway",
+      "focus_tags": ["Token Bucket", "Sliding Window", "Redis Lua", "Envoy", "Load Shedding", "Fail-Open vs Fail-Closed"]
+    },
+    {
+      "week": 2,
+      "slug": "week-02",
+      "building_block": "Caching Patterns & Eviction",
+      "case_study": "Distributed Multi-Tenant Cache (Memcached / Redis)",
+      "focus_tags": ["Cache-Aside", "Write-Through", "Thundering Herd", "Hot Keys", "LRU/LFU", "Lease Tokens"]
+    },
+    {
+      "week": 3,
+      "slug": "week-03",
+      "building_block": "Consistent Hashing & Quorum Replication",
+      "case_study": "Dynamo-Style Key-Value Store",
+      "focus_tags": ["Virtual Nodes", "W+R>N Quorums", "Vector Clocks", "Sloppy Quorums", "Hinted Handoff", "Merkle Trees"]
+    },
+    {
+      "week": 4,
+      "slug": "week-04",
+      "building_block": "SQL Sharding & Unique ID Generation",
+      "case_study": "Global URL Shortener & Click Analytics",
+      "focus_tags": ["Snowflake IDs", "Base62", "Range vs Hash Sharding", "Read Replicas", "Hot Partitions"]
+    },
+    {
+      "week": 5,
+      "slug": "week-05",
+      "building_block": "Idempotency & Transactional Outbox",
+      "case_study": "Stripe-Style Payment Ledger",
+      "focus_tags": ["Double-Entry Ledger", "Idempotency Keys", "Two-Phase Commit", "CDC", "Reconciliation"]
+    },
+    {
+      "week": 6,
+      "slug": "week-06",
+      "building_block": "Message Queues, DLQs & Backpressure",
+      "case_study": "Multi-Channel Notification & Webhook Platform",
+      "focus_tags": ["At-Least-Once", "Exponential Backoff", "Dead-Letter Queues", "Priority Lanes", "Circuit Breakers"]
+    },
+    {
+      "week": 7,
+      "slug": "week-07",
+      "building_block": "Geospatial Indexing (Quadtree / Geohash / H3)",
+      "case_study": "Real-Time Driver Dispatch (Uber / Lyft)",
+      "focus_tags": ["H3 Hexagons", "Location Ingestion", "ETA Routing", "Offer Locking", "Surge Pricing"]
+    },
+    {
+      "week": 8,
+      "slug": "week-08",
+      "building_block": "Hybrid Fan-Out (Push vs Pull)",
+      "case_study": "Social News Feed & Timeline Ranking",
+      "focus_tags": ["Celebrity Problem", "Fan-Out on Write", "Cursor Pagination", "Ranking Pipeline", "Feed Cache"]
+    },
+    {
+      "week": 9,
+      "slug": "week-09",
+      "building_block": "WebSockets & Connection State Management",
+      "case_study": "Real-Time Chat & Online Presence",
+      "focus_tags": ["Sticky Sessions", "Pub/Sub Routing", "Delivery Receipts", "Heartbeat Presence", "Message Ordering"]
+    },
+    {
+      "week": 10,
+      "slug": "week-10",
+      "building_block": "Inverted Indexes & Trie Prefix Trees",
+      "case_study": "Typeahead Autocomplete & Full-Text Search",
+      "focus_tags": ["BM25", "Index Sharding", "Trie Top-K", "Query Rewriting", "Near-Real-Time Indexing"]
+    },
+    {
+      "week": 11,
+      "slug": "week-11",
+      "building_block": "Object Storage, Multipart Uploads & CDN",
+      "case_study": "Video Transcoding & Streaming Pipeline",
+      "focus_tags": ["Presigned URLs", "DAG Transcoding", "HLS/DASH", "Adaptive Bitrate", "Origin Shield"]
+    },
+    {
+      "week": 12,
+      "slug": "week-12",
+      "building_block": "Distributed Locks, Leases & Consensus (Raft)",
+      "case_study": "Distributed Cron & Job Scheduler",
+      "focus_tags": ["Fencing Tokens", "Leader Election", "Lease Renewal", "Work Stealing", "Cron Triggering"]
+    },
+    {
+      "week": 13,
+      "slug": "week-13",
+      "building_block": "Time-Series Storage & LSM Trees",
+      "case_study": "Metrics, Logs & Error Telemetry Platform",
+      "focus_tags": ["Gorilla Compression", "Rollups & Downsampling", "High Cardinality", "Alerting Rules", "Write-Ahead Log"]
+    },
+    {
+      "week": 14,
+      "slug": "week-14",
+      "building_block": "Offline-First Sync & Conflict Resolution (CRDTs)",
+      "case_study": "Mobile Field Operations Sync Engine",
+      "focus_tags": ["Delta Sync", "LWW vs CRDT", "Optimistic UI", "Checkpoints", "Bandwidth Compaction"]
+    },
+    {
+      "week": 15,
+      "slug": "week-15",
+      "building_block": "Stream Processing & Windowed Aggregations",
+      "case_study": "Real-Time Ad Click & Fraud Detection Pipeline",
+      "focus_tags": ["Kafka + Flink", "Watermarks", "Late Data", "Exactly-Once Semantics", "Lambda vs Kappa"]
+    },
+    {
+      "week": 16,
+      "slug": "week-16",
+      "building_block": "Multi-Region Active-Active & Concurrency Control",
+      "case_study": "Flash-Sale Ticket Booking Platform",
+      "focus_tags": ["Virtual Waiting Room", "Seat Hold TTL", "Optimistic Locking", "Geo-DNS Failover", "Zero Overselling"]
+    }
+  ]
+}
