@@ -1,7 +1,7 @@
 {
-  "last_updated": "2026-12-10",
-  "next_week": 3,
-  "completed_weeks": [1, 2],
+  "last_updated": "2026-12-14",
+  "next_week": 4,
+  "completed_weeks": [1, 2, 3],
   "weak_spots": [],
   "used_resource_urls": [
     "https://www.youtube.com/watch?v=VzW41m4USGs",
@@ -20,7 +20,18 @@
     "https://engineering.fb.com/2013/04/15/core-infra/scaling-memcache-at-facebook/",
     "https://aws.amazon.com/builders-library/caching-challenges-and-strategies/",
     "https://redis.io/blog/how-to-tame-the-thundering-herd-problem/",
-    "https://www.hellointerview.com/learn/system-design/core-concepts/caching"
+    "https://www.hellointerview.com/learn/system-design/core-concepts/caching",
+    "https://www.youtube.com/watch?v=veb9C66venA",
+    "https://www.youtube.com/watch?v=vccwdhfqIrI",
+    "https://www.youtube.com/watch?v=TtrmHQCGbb0",
+    "https://www.youtube.com/watch?v=-EaDus4Pv9I",
+    "https://www.youtube.com/watch?v=UMZHcAYsb88",
+    "https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf",
+    "https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html",
+    "https://discord.com/blog/how-discord-stores-trillions-of-messages",
+    "https://blog.cloudflare.com/saving-100-tb-of-ram-with-math/",
+    "https://blog.cloudflare.com/high-availability-load-balancers-with-maglev/",
+    "https://www.hellointerview.com/learn/system-design/core-concepts/sharding"
   ],
   "drops": [
     {
@@ -54,6 +65,22 @@
       ],
       "issue_number": 2,
       "issue_url": "https://github.com/dteran24/system-design-lab/issues/2"
+    },
+    {
+      "week": 3,
+      "slug": "week-03",
+      "published_at": "2026-12-14",
+      "burn_mode": "standard",
+      "building_block": "Consistent Hashing & Quorum Replication",
+      "case_study": "Dynamo-Style Key-Value Store",
+      "summary": "Consistent hashing with virtual nodes, W+R>N quorum overlap traps, vector clocks vs LWW, hinted handoff storms, and Merkle tree anti-entropy self-healing.",
+      "pages_url": "https://dteran24.github.io/system-design-lab/weeks/week-03/",
+      "diagrams": [
+        "assets/consistent-hashing-quorum.jpg",
+        "assets/dynamo-kv-store-hld.jpg"
+      ],
+      "issue_number": 3,
+      "issue_url": "https://github.com/dteran24/system-design-lab/issues/3"
     }
   ]
 }

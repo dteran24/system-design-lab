@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Week 03: Consistent Hashing &amp; Dynamo-Style Key-Value Store — System Design Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #FAF8F4;
+      --surface: #FFFFFF;
+      --surface-alt: #F3EFE8;
+      --ink: #171717;
+      --ink-secondary: #44403C;
+      --muted: #78716C;
+      --accent: #B45309;
+      --accent-soft: #FEF3C7;
+      --teal: #0F766E;
+      --teal-soft: #CCFBF1;
+      --danger: #B91C1C;
+      --danger-soft: #FEE2E2;
+      --ok: #15803D;
+      --ok-soft: #DCFCE7;
+      --border: #E5E0D8;
+      --radius: 12px;
+      --font-serif: 'Newsreader', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+
+    .topbar { background: rgba(250,248,244,0.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30; }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; gap: 16px; flex-wrap: wrap; }
+    .crumb { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+    .pill { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .pill-teal { background: var(--teal-soft); color: var(--teal); }
+    .topbar-links { display: flex; gap: 14px; font-size: 0.88rem; font-weight: 600; }
+
+    .week-hero { padding: 32px 0 20px; }
+    .week-hero h1 { font-family: var(--font-serif); font-size: clamp(1.8rem, 3.6vw, 2.6rem); line-height: 1.16; margin: 10px 0 8px; letter-spacing: -0.02em; }
+    .week-hero p { color: var(--ink-secondary); margin: 0; max-width: 780px; }
+
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-top: 22px; overflow-x: auto; }
+    .tab-btn { background: transparent; border: none; border-bottom: 2px solid transparent; padding: 12px 16px; font-family: var(--font-sans); font-size: 0.92rem; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-panel { display: none; padding: 28px 0 56px; }
+    .tab-panel.active { display: block; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 2px 10px rgba(23,23,23,0.04); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 15px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: var(--surface-alt); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #92400E; }
+    .btn-teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn-teal:hover { background: #115E59; }
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; }
+
+    /* Slide Deck */
+    .deck-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .progress-track { width: 100%; height: 5px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; margin-bottom: 18px; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.2s ease; }
+    .slide-stage { min-height: 440px; display: flex; flex-direction: column; justify-content: space-between; }
+    .slide-kicker { font-family: var(--font-mono); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--teal); font-weight: 600; }
+    .slide-title { font-family: var(--font-serif); font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 8px 0 16px; line-height: 1.2; }
+    .slide-body ul { padding-left: 20px; margin: 0 0 14px; }
+    .slide-body li { margin-bottom: 9px; color: var(--ink-secondary); }
+    .slide-body strong { color: var(--ink); }
+    .slide-img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); background: var(--paper); margin-top: 10px; cursor: zoom-in; }
+    .l5-notes { margin-top: 20px; padding: 14px 18px; background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 8px; font-size: 0.9rem; }
+    .l5-notes.hidden { display: none; }
+    .slide-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 10px; }
+    .mini-box { background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .mini-box h4 { margin: 0 0 6px; font-family: var(--font-serif); font-size: 1.1rem; }
+
+    /* Ring & Simulator */
+    .sim-layout { display: grid; grid-template-columns: 1fr; gap: 24px; }
+    .ring-wrapper { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px 0; }
+    .canvas-box { width: 100%; max-width: 480px; height: 340px; position: relative; }
+    canvas { width: 100%; height: 100%; }
+
+    .ring-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; justify-content: space-between; }
+    .node-status-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .node-tag { padding: 4px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.8rem; border: 1px solid var(--border); background: var(--paper); cursor: pointer; }
+    .node-tag.alive { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+    .node-tag.dead { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); text-decoration: line-through; }
+
+    .event-log { background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; font-family: var(--font-mono); font-size: 0.82rem; min-height: 80px; max-height: 140px; overflow-y: auto; color: var(--ink-secondary); }
+
+    /* Capacity Calculator */
+    .control-group { display: flex; flex-direction: column; gap: 5px; }
+    .control-group label { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .control-group input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+    .calc-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; }
+    @media (max-width: 820px) { .calc-grid { grid-template-columns: 1fr; } }
+    .calc-outputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .calc-metric { background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .calc-metric .lbl { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; color: var(--muted); }
+    .calc-metric .val { font-family: var(--font-serif); font-size: 1.48rem; font-weight: 600; margin: 4px 0 2px; }
+    .calc-metric .note { font-size: 0.78rem; color: var(--ink-secondary); }
+
+    /* Flashcards & Quiz */
+    .flashcard-wrap { max-width: 720px; margin: 0 auto 36px; }
+    .flashcard { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 32px 28px; min-height: 230px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; box-shadow: 0 4px 16px rgba(23,23,23,0.05); }
+    .fc-side { font-family: var(--font-mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 10px; }
+    .fc-text { font-family: var(--font-serif); font-size: 1.35rem; line-height: 1.38; margin: 0; }
+    .fc-answer { font-family: var(--font-sans); font-size: 1rem; color: var(--ink-secondary); line-height: 1.6; }
+    .fc-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; }
+    .quiz-q { font-family: var(--font-serif); font-size: 1.18rem; margin: 0 0 12px; }
+    .quiz-opt { display: block; width: 100%; text-align: left; padding: 10px 14px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--paper); font-family: var(--font-sans); font-size: 0.9rem; cursor: pointer; color: var(--ink); }
+    .quiz-opt:hover { background: var(--surface-alt); }
+    .quiz-opt.correct { background: var(--ok-soft); border-color: var(--ok); color: #14532D; font-weight: 600; }
+    .quiz-opt.wrong { background: var(--danger-soft); border-color: var(--danger); color: #7F1D1D; }
+    .quiz-exp { margin-top: 10px; padding: 10px 14px; background: var(--surface-alt); border-radius: 8px; font-size: 0.88rem; color: var(--ink-secondary); display: none; }
+    .quiz-exp.show { display: block; }
+
+    /* Gallery & Resources */
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 32px; }
+    .gallery-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .gallery-card img { width: 100%; height: auto; display: block; cursor: zoom-in; border-bottom: 1px solid var(--border); }
+    .gallery-cap { padding: 14px 16px; font-size: 0.9rem; }
+    .res-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .res-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .res-card h4 { margin: 6px 0 6px; font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.3; }
+    .res-card p { margin: 0; font-size: 0.86rem; color: var(--ink-secondary); }
+
+    .lightbox { position: fixed; inset: 0; background: rgba(23,23,23,0.88); display: none; align-items: center; justify-content: center; z-index: 100; padding: 24px; cursor: zoom-out; }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 95vw; max-height: 92vh; border-radius: 10px; background: var(--paper); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="crumb">
+        <a href="../../" style="font-weight:600;">&larr; System Design Lab</a>
+        <span style="color:var(--muted);">/</span>
+        <span class="pill">Week 03</span>
+      </div>
+      <div class="topbar-links">
+        <a href="https://github.com/dteran24/system-design-lab/blob/main/weeks/week-03/README.md" target="_blank" rel="noopener">Study Guide (MD)</a>
+        <a href="https://github.com/dteran24/system-design-lab/blob/main/weeks/week-03/assignment.md" target="_blank" rel="noopener">L5 Assignment</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="week-hero">
+      <span class="pill pill-teal">Building Block + HLD Case Study</span>
+      <h1>Consistent Hashing &amp; Dynamo-Style Key-Value Store</h1>
+      <p>Master Virtual Nodes, \(W + R > N\) Quorums, Vector Clocks, Sloppy Quorums with Hinted Handoff, and Merkle Tree Anti-Entropy.</p>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="slides">1. Slide Deck (10)</button>
+        <button class="tab-btn" data-tab="simulator">2. Ring &amp; Quorum Simulator</button>
+        <button class="tab-btn" data-tab="study">3. Flashcards &amp; L5 Quiz</button>
+        <button class="tab-btn" data-tab="resources">4. Visuals &amp; Verified Resources</button>
+      </div>
+    </section>
+
+    <!-- TAB 1: SLIDES -->
+    <section class="tab-panel active" id="tab-slides">
+      <div class="deck-controls">
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn" id="prev-slide">&larr; Prev</button>
+          <button class="btn btn-primary" id="next-slide">Next &rarr;</button>
+          <span id="slide-counter" style="font-family:var(--font-mono); font-size:0.84rem; color:var(--muted); margin-left:6px;">Slide 1 / 10</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-sm" id="toggle-notes">Show L5 Talking Points</button>
+          <span style="font-family:var(--font-mono); font-size:0.75rem; color:var(--muted);">Tip: Use &larr; / &rarr; keys</span>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="slide-progress" style="width:10%;"></div></div>
+      <div class="card slide-stage" id="slide-stage"></div>
+    </section>
+
+    <!-- TAB 2: RING & QUORUM SIMULATOR -->
+    <section class="tab-panel" id="tab-simulator">
+      <div class="sim-layout">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:10px;">
+            <div>
+              <span class="pill">Interactive Hash Ring &amp; Quorum Engine</span>
+              <h2 style="font-family:var(--font-serif); margin:8px 0 4px;">Consistent Hash Ring &amp; Fault Injection</h2>
+              <p style="margin:0; font-size:0.9rem; color:var(--ink-secondary);">Click nodes to simulate failures; issue Reads and Writes to observe \(W + R > N\) quorums, hinted handoff, and read repair in action.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btn-write-sim">Write (PUT)</button>
+              <button class="btn btn-teal" id="btn-read-sim">Read (GET)</button>
+              <button class="btn btn-sm" id="btn-reset-ring">Reset Cluster</button>
+            </div>
+          </div>
+
+          <div class="ring-controls">
+            <div>
+              <span style="font-family:var(--font-mono); font-size:0.78rem; color:var(--muted); font-weight:600;">ACTIVE NODES (CLICK TO TOGGLE HEALTH):</span>
+              <div class="node-status-bar" id="node-status-bar"></div>
+            </div>
+            <div style="display:flex; gap:16px; align-items:center;">
+              <label style="font-family:var(--font-mono); font-size:0.8rem; font-weight:600;">Virtual Nodes:
+                <select id="sel-vnodes" style="padding:4px 8px; border-radius:6px; border:1px solid var(--border); font-family:var(--font-mono);">
+                  <option value="1">1 (High Skew, CV≈99%)</option>
+                  <option value="4" selected>4 (Balanced)</option>
+                  <option value="12">12 (Uniform)</option>
+                </select>
+              </label>
+              <span id="quorum-badge" class="pill pill-teal">Quorum: W=2, R=2 (N=3)</span>
+            </div>
+          </div>
+
+          <div class="ring-wrapper">
+            <div class="canvas-box">
+              <canvas id="ring-canvas" width="480" height="340"></canvas>
+            </div>
+          </div>
+
+          <div class="event-log" id="event-log">System initialized: 4 physical nodes on 2^32 ring with N=3 replication. Click "Write (PUT)" to route a key.</div>
+        </div>
+
+        <div class="card">
+          <span class="pill pill-teal">Scale &amp; Topology Sizer</span>
+          <h2 style="font-family:var(--font-serif); margin:8px 0 6px;">Dynamo-Style Cluster Capacity Calculator</h2>
+          <p style="margin:0 0 18px; font-size:0.9rem; color:var(--ink-secondary);">Size cluster storage with <strong>60% max disk utilization ceiling</strong> to guarantee healthy background LSM-tree compactions.</p>
+
+          <div class="calc-grid">
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              <div class="control-group">
+                <label for="c-qps">Peak Combined QPS: <strong id="c-qps-val">10,000,000</strong></label>
+                <input type="range" id="c-qps" min="1000000" max="30000000" step="1000000" value="10000000" />
+              </div>
+              <div class="control-group">
+                <label for="c-tb">Raw Dataset Size (TB): <strong id="c-tb-val">50 TB</strong></label>
+                <input type="range" id="c-tb" min="5" max="250" step="5" value="50" />
+              </div>
+              <div class="control-group">
+                <label for="c-rep">Replication Factor N: <strong id="c-rep-val">3</strong></label>
+                <input type="range" id="c-rep" min="2" max="5" step="1" value="3" />
+              </div>
+              <div class="control-group">
+                <label for="c-disk">NVMe Disk per Node (TB): <strong id="c-disk-val">4 TB</strong></label>
+                <input type="range" id="c-disk" min="2" max="16" step="2" value="4" />
+              </div>
+            </div>
+
+            <div class="calc-outputs">
+              <div class="calc-metric">
+                <div class="lbl">Storage Nodes Needed</div>
+                <div class="val" id="out-nodes">75</div>
+                <div class="note">60% max utilization (LSM compactions)</div>
+              </div>
+              <div class="calc-metric">
+                <div class="lbl">Nodes per AZ (3 AZs)</div>
+                <div class="val" id="out-az-nodes">25 / AZ</div>
+                <div class="note">Even failure domain spread</div>
+              </div>
+              <div class="calc-metric">
+                <div class="lbl">IOPS per Node</div>
+                <div class="val" id="out-iops-node">267k</div>
+                <div class="note">Read/Write replica ops</div>
+              </div>
+              <div class="calc-metric">
+                <div class="lbl">Total Storage Footprint</div>
+                <div class="val" id="out-total-tb">180 TB</div>
+                <div class="note">Raw &times; N &times; 1.20 metadata</div>
+              </div>
+              <div class="calc-metric">
+                <div class="lbl">Aggregate Bandwidth</div>
+                <div class="val" id="out-bw">160 Gbps</div>
+                <div class="note" id="out-bw-node">~2.1 Gbps / node</div>
+              </div>
+              <div class="calc-metric">
+                <div class="lbl">Node Failure Tolerance</div>
+                <div class="val" id="out-tolerance" style="color:var(--ok);">1 Node / Range</div>
+                <div class="note">With W=2, R=2, N=3</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FLASHCARDS & QUIZ -->
+    <section class="tab-panel" id="tab-study">
+      <div class="flashcard-wrap">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <span class="pill">Spaced-Repetition Flashcards</span>
+            <span id="fc-progress" style="font-family:var(--font-mono); font-size:0.82rem; color:var(--muted); margin-left:8px;">0 / 12 mastered</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm" id="fc-filter">Filter: All Cards</button>
+            <button class="btn btn-sm" id="fc-reset">Reset Progress</button>
+          </div>
+        </div>
+
+        <div class="flashcard" id="flashcard" tabindex="0">
+          <div class="fc-side" id="fc-side">PROMPT · CLICK TO FLIP</div>
+          <p class="fc-text" id="fc-text"></p>
+        </div>
+
+        <div class="fc-actions">
+          <div style="display:flex; gap:8px;">
+            <button class="btn" id="fc-prev">&larr; Prev</button>
+            <button class="btn" id="fc-next">Next &rarr;</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn" id="fc-review">Review Again</button>
+            <button class="btn btn-teal" id="fc-master">Mark Mastered &check;</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="max-width:820px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;">
+          <h2 style="font-family:var(--font-serif); margin:0;">Senior SWE (L5) Scenario Quiz</h2>
+          <span id="quiz-score" style="font-family:var(--font-mono); font-size:0.86rem; color:var(--teal); font-weight:600;">Score: 0 / 5</span>
+        </div>
+        <div id="quiz-container"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: VISUAL GALLERY & RESOURCES -->
+    <section class="tab-panel" id="tab-resources">
+      <h2 style="font-family:var(--font-serif); margin:0 0 14px;">Architecture Visuals (Click to Zoom)</h2>
+      <div class="gallery-grid">
+        <div class="gallery-card">
+          <img src="assets/consistent-hashing-quorum.jpg" alt="Consistent Hashing with Virtual Nodes & Quorums" class="zoomable" />
+          <div class="gallery-cap"><strong>Figure 3.1:</strong> Consistent Hash Ring with Virtual Nodes, \(W + R > N\) Quorum Overlap, and Vector Clock Anti-Entropy.</div>
+        </div>
+        <div class="gallery-card">
+          <img src="assets/dynamo-kv-store-hld.jpg" alt="Dynamo-Style Key-Value Store HLD" class="zoomable" />
+          <div class="gallery-cap"><strong>Figure 3.2:</strong> End-to-End Decentralized Dynamo Key-Value Store: Gossip Protocol, LSM Storage Engines, Hinted Handoff, and Merkle Trees.</div>
+        </div>
+      </div>
+
+      <h2 style="font-family:var(--font-serif); margin:0 0 14px;">Verified Video Talks, Papers &amp; Engineering Blogs</h2>
+      <div class="res-list">
+        <article class="res-card">
+          <span class="pill">YouTube Deep Dive</span>
+          <h4><a href="https://www.youtube.com/watch?v=veb9C66venA" target="_blank" rel="noopener">Design a Distributed Key-Value Store (Dynamo/Cassandra)</a></h4>
+          <p>Watch for L5 vs L6 grading criteria, why quorums break under sloppy quorums and clocks, and why Dynamo (2007) is not single-leader DynamoDB.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill">YouTube Talk</span>
+          <h4><a href="https://www.youtube.com/watch?v=vccwdhfqIrI" target="_blank" rel="noopener">Consistent Hashing: Easy Explanation for System Design Interviews</a></h4>
+          <p>Watch for hash ring mechanics, uniform token distribution, and exact rehashing bounds when adding or removing nodes.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill">YouTube Talk</span>
+          <h4><a href="https://www.youtube.com/watch?v=TtrmHQCGbb0" target="_blank" rel="noopener">Amazon DynamoDB - No, It's Not Dynamo (Jordan has no life)</a></h4>
+          <p>Watch for the deep architectural comparison between leaderless Dynamo (SOSP '07) and multi-Paxos DynamoDB, and Merkle tree sync.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill">YouTube Deep Dive</span>
+          <h4><a href="https://www.youtube.com/watch?v=-EaDus4Pv9I" target="_blank" rel="noopener">Design a Key-Value Store, Part 1: Partitioning</a></h4>
+          <p>Watch for token placement, virtual nodes, smart clients vs proxy coordinators, and gossip protocol failure detection.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill">YouTube Deep Dive</span>
+          <h4><a href="https://www.youtube.com/watch?v=UMZHcAYsb88" target="_blank" rel="noopener">Design a Key-Value Store, Part 2: Replication</a></h4>
+          <p>Watch for \(W+R>N\) quorum trade-offs, read repair, Merkle tree anti-entropy, and handling partition drift.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill pill-teal">Seminal SOSP '07 Paper · Amazon</span>
+          <h4><a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf" target="_blank" rel="noopener">Dynamo: Amazon's Highly Available Key-value Store (Full PDF)</a></h4>
+          <p>The landmark paper introducing consistent hashing with virtual nodes, vector clocks, sloppy quorums, hinted handoff, and Merkle trees.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill pill-teal">Architectural Essay · Werner Vogels</span>
+          <h4><a href="https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html" target="_blank" rel="noopener">Amazon's Dynamo Architectural Retrospective</a></h4>
+          <p>Werner Vogels' classic explanation of why business SLA requirements (always-writable carts) forced an AP eventual-consistency model.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill pill-teal">Engineering Blog · Discord</span>
+          <h4><a href="https://discord.com/blog/how-discord-stores-trillions-of-messages" target="_blank" rel="noopener">How Discord Stores Trillions of Messages</a></h4>
+          <p>Battle-tested production journey from Cassandra to ScyllaDB: handling hot partitions, quorum reads/writes, hinted handoff, and compaction backlogs.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill pill-teal">Engineering Blog · Cloudflare</span>
+          <h4><a href="https://blog.cloudflare.com/saving-100-tb-of-ram-with-math/" target="_blank" rel="noopener">Saving another 100TB of RAM with math (and Rust)</a></h4>
+          <p>Mathematical proof of consistent hashing load distribution: explains coefficient of variation (\(CV \approx 99\%\) without virtual nodes) and Ketama bounds.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill pill-teal">Engineering Blog · Cloudflare</span>
+          <h4><a href="https://blog.cloudflare.com/high-availability-load-balancers-with-maglev/" target="_blank" rel="noopener">High Availability Load Balancers with Maglev</a></h4>
+          <p>Read for Google Maglev consistent hashing implementation for resilient connection scheduling without state synchronization.</p>
+        </article>
+        <article class="res-card">
+          <span class="pill pill-teal">Core Guide · Hello Interview</span>
+          <h4><a href="https://www.hellointerview.com/learn/system-design/core-concepts/sharding" target="_blank" rel="noopener">Sharding &amp; Consistent Hashing in System Design</a></h4>
+          <p>Crisp reference comparing range, hash, and consistent hashing partitioning models and rebalancing overhead.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="lightbox" id="lightbox"><img id="lightbox-img" src="" alt="Expanded diagram" /></div>
+
+  <script>
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Lightbox
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    function bindZoom() {
+      document.querySelectorAll('.zoomable').forEach(img => {
+        img.onclick = () => { lbImg.src = img.src; lb.classList.add('open'); };
+      });
+    }
+    lb.onclick = () => lb.classList.remove('open');
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+
+    // ---------- SLIDES ----------
+    const SLIDES = [
+      {
+        kicker: 'Slide 01 · Mental Model',
+        title: 'The Decentralized Leaderless Paradigm',
+        body: `
+          <ul>
+            <li><strong>The Inevitability of Failure:</strong> In a 500-node cluster with 99.9% uptime, at least one node is down 40% of the time. Systems that pause to elect a single Raft leader freeze during cross-rack partitions.</li>
+            <li><strong>Always-Writable Philosophy:</strong> Dynamo prioritizes <strong>availability over immediate consistency (AP)</strong>. A customer must never receive an error adding an item to their shopping cart.</li>
+            <li><strong>Symmetric Peer-to-Peer:</strong> Every node has identical responsibilities. No masters, no primary/secondary hierarchy, no centralized metadata service.</li>
+          </ul>`,
+        notes: 'L5 Signal: Contrast Dynamo\'s masterless AP approach with Raft/Paxos CP systems (Spanner/etcd), and cite Werner Vogels on business SLAs driving the choice.'
+      },
+      {
+        kicker: 'Slide 02 · Building Block',
+        title: 'Consistent Hashing with Virtual Nodes',
+        body: `<img class="slide-img zoomable" src="assets/consistent-hashing-quorum.jpg" alt="Consistent Hashing & Quorum Infographic" />`,
+        notes: 'L5 Signal: Walk through the circular hash ring (0 to 2^32 - 1), clockwise key assignment, and why virtual nodes are essential for uniform load distribution.'
+      },
+      {
+        kicker: 'Slide 03 · Mathematical Rigor',
+        title: 'The Coefficient of Variation & Load Skew',
+        body: `
+          <ul>
+            <li><strong>Naive Ring Imbalance:</strong> Without virtual nodes, standard deviation of token range sizes is high. Cloudflare showed \(CV = \\sqrt{(N-1)/(N+1)} \\approx 99\\%\) for 100 servers—meaning some nodes work 2&times; harder than others!</li>
+            <li><strong>Virtual Nodes (Vnodes = 128 to 256):</strong> Drops load imbalance to &lt;8%. Standard deviation drops as \\(\\sigma \\approx 1/\\sqrt{V}\\).</li>
+            <li><strong>Parallel Rebalancing:</strong> When adding or removing a node, data is transferred in small parallel chunks to/from <em>all</em> physical peers, avoiding neighbor hotspots.</li>
+          </ul>`,
+        notes: 'L5 Signal: Mention heterogeneous hardware weighting: high-spec 128 GB machines get 256 vnodes while 64 GB machines get 128 vnodes.'
+      },
+      {
+        kicker: 'Slide 04 · Replication',
+        title: 'Quorum Replication Mechanics (W + R > N)',
+        body: `
+          <ul>
+            <li><strong>Replication Factor (N):</strong> Number of physical nodes storing a key range (typically N=3).</li>
+            <li><strong>Write Quorum (W):</strong> Number of replica ACKs required to return 200 OK (typically W=2).</li>
+            <li><strong>Read Quorum (R):</strong> Number of replicas queried on a GET (typically R=2).</li>
+            <li><strong>Pigeonhole Principle:</strong> Since \\(W + R = 4 > 3\\), the read and write sets must overlap by at least 1 replica, guaranteeing the latest write is observed.</li>
+          </ul>`,
+        notes: 'L5 Signal: Always clarify that the preference list skips virtual nodes located on the same physical server and same Availability Zone.'
+      },
+      {
+        kicker: 'Slide 05 · The Senior Differentiator',
+        title: 'The Quorum Illusion: Why W + R > N is NOT Linearizable',
+        body: `
+          <div class="slide-grid-2">
+            <div class="mini-box">
+              <h4>1. Partial Write Failures</h4>
+              <p style="font-size:0.88rem; color:var(--ink-secondary); margin:0;">Coordinator writes to Replica A (succeeds) and Replica B (times out &rarr; client gets 500 Error). But the write <em>remains</em> on A! Subsequent reads can read this "failed" write (dirty phantom read).</p>
+            </div>
+            <div class="mini-box">
+              <h4>2. Sloppy Quorum Staleness</h4>
+              <p style="font-size:0.88rem; color:var(--ink-secondary); margin:0;">During an AZ network partition, writes succeed to non-preference list nodes with Hinted Handoff. A strict read to the primary preference list returns stale data!</p>
+            </div>
+          </div>`,
+        notes: 'L5 Signal: Pointing out that W+R>N does NOT equal linearizability in leaderless systems separates Staff/Senior engineers from mid-level engineers.'
+      },
+      {
+        kicker: 'Slide 06 · Capacity Math',
+        title: 'Sizing 10M QPS & 50 TB Dynamo Store',
+        body: `
+          <ul>
+            <li><strong>Storage Footprint:</strong> 50 TB raw &times; 3 replicas &times; 1.20 metadata = 180 TB.</li>
+            <li><strong>LSM Headroom (60% Ceiling):</strong> 180 TB / 0.60 = <strong>300 TB total disk</strong> required (guarantees space for multi-gigabyte SSTable compaction merges).</li>
+            <li><strong>Node Count:</strong> 300 TB / 4 TB NVMe = <strong>75 nodes</strong> minimum &rarr; provision <strong>90 nodes</strong> (30 per AZ across 3 AZs).</li>
+            <li><strong>Throughput per Node:</strong> 20M replica ops / 90 nodes &approx; 222k IOPS/node (absorbed via RAM Memtable + sequential SSTable I/O).</li>
+          </ul>`,
+        notes: 'L5 Signal: Never size disk at 100%. Always include 40% headroom for LSM compaction amplification and AZ failure tolerance.'
+      },
+      {
+        kicker: 'Slide 07 · High-Level Architecture',
+        title: 'End-to-End Dynamo-Style Key-Value Store',
+        body: `<img class="slide-img zoomable" src="assets/dynamo-kv-store-hld.jpg" alt="Dynamo Architecture HLD" />`,
+        notes: 'L5 Signal: Detail the storage node internals: Append-only Write-Ahead Log (WAL), in-memory SkipList Memtable, immutable SSTables with Bloom filters, and Gossip engine.'
+      },
+      {
+        kicker: 'Slide 08 · Conflict Resolution',
+        title: 'Vector Clocks vs. Last-Write-Wins (LWW)',
+        body: `
+          <ul>
+            <li><strong>Vector Clocks:</strong> Capture causal relationships: \\(V = [(A, 2), (B, 1)]\\). If two updates have non-dominating clocks, Dynamo retains <strong>both siblings</strong> and hands them to the client application for semantic merge (e.g., cart union).</li>
+            <li><strong>Last-Write-Wins (LWW):</strong> Uses wall-clock NTP timestamp. Simpler, but NTP skew (even 20ms) causes newer writes to be silently deleted by a node running ahead.</li>
+            <li><strong>Pruning Explosion:</strong> High-frequency keys truncate vector clocks with timestamp decay thresholds to keep headers small.</li>
+          </ul>`,
+        notes: 'L5 Signal: Recommend Vector Clocks for shopping carts / collaborative documents, and LWW for immutable append-only logs or telemetry.'
+      },
+      {
+        kicker: 'Slide 09 · Self-Healing & Drift',
+        title: 'Read Repair vs. Merkle Tree Anti-Entropy',
+        body: `
+          <ul>
+            <li><strong>Read Repair (Reactive):</strong> On GET with R=2, if Replica A has v2 and Replica B has stale v1, the coordinator returns v2 to the client and asynchronously updates B. <em>Flaw:</em> Cold keys that are never read never get healed!</li>
+            <li><strong>Merkle Tree Anti-Entropy (Proactive):</strong> Replicas maintain hierarchical hash trees of key ranges. Exchanging only <strong>root hashes</strong> (32 bytes) confirms if millions of keys match; if they differ, traversal pinpoints the exact out-of-sync keys without streaming entire disks!</li>
+          </ul>`,
+        notes: 'L5 Signal: Note that Merkle tree generation scans SSTables; schedule anti-entropy runs during off-peak hours to avoid read latency spikes.'
+      },
+      {
+        kicker: 'Slide 10 · Operations',
+        title: 'Hint Replay Storms & Node Decommissioning',
+        body: `
+          <ul>
+            <li><strong>Hinted Handoff Storm Mitigation:</strong> When an offline AZ recovers, streaming gigabytes of hints can crush recovering nodes. Use <strong>token-bucket rate limiting</strong> on hint delivery and throttle background compaction bandwidth.</li>
+            <li><strong>Graceful Decommissioning:</strong> <code>nodetool decommission</code> streams primary token ranges to new successors, confirms replica factor N=3 is maintained, and cleanly leaves the ring.</li>
+            <li><strong>Golden Signals:</strong> <code>read/write_quorum_latency_ms{p99}</code>, <code>hinted_handoff_queue_depth</code>, <code>read_repair_qps</code>, and <code>gossip_unreachable_nodes</code>.</li>
+          </ul>`,
+        notes: 'L5 Signal: Emphasize that gossip protocol (SWIM/Scuttlebutt) allows completely decentralized membership without any master coordinator bottleneck.'
+      }
+    ];
+
+    let curSlide = 0, showNotes = false;
+    function renderSlide() {
+      const s = SLIDES[curSlide];
+      document.getElementById('slide-counter').textContent = `Slide ${curSlide + 1} / ${SLIDES.length}`;
+      document.getElementById('slide-progress').style.width = `${((curSlide + 1) / SLIDES.length) * 100}%`;
+      document.getElementById('slide-stage').innerHTML = `
+        <div>
+          <div class="slide-kicker">${s.kicker}</div>
+          <h2 class="slide-title">${s.title}</h2>
+          <div class="slide-body">${s.body}</div>
+        </div>
+        <div class="l5-notes ${showNotes ? '' : 'hidden'}"><strong>${s.notes}</strong></div>`;
+      bindZoom();
+    }
+    document.getElementById('prev-slide').onclick = () => { if (curSlide > 0) { curSlide--; renderSlide(); } };
+    document.getElementById('next-slide').onclick = () => { if (curSlide < SLIDES.length - 1) { curSlide++; renderSlide(); } };
+    document.getElementById('toggle-notes').onclick = e => { showNotes = !showNotes; e.target.textContent = showNotes ? 'Hide L5 Talking Points' : 'Show L5 Talking Points'; renderSlide(); };
+    document.addEventListener('keydown', e => {
+      if (!document.getElementById('tab-slides').classList.contains('active')) return;
+      if (e.key === 'ArrowRight' && curSlide < SLIDES.length - 1) { curSlide++; renderSlide(); }
+      if (e.key === 'ArrowLeft' && curSlide > 0) { curSlide--; renderSlide(); }
+    });
+    renderSlide();
+
+    // ---------- RING & QUORUM SIMULATOR ----------
+    const PHYSICAL_NODES = [
+      { id: 'Node A', color: '#B45309', az: 'AZ-1', alive: true },
+      { id: 'Node B', color: '#0F766E', az: 'AZ-2', alive: true },
+      { id: 'Node C', color: '#2563EB', az: 'AZ-3', alive: true },
+      { id: 'Node D', color: '#7C3AED', az: 'AZ-1', alive: true }
+    ];
+
+    let vnodeFactor = 4;
+    let ringTokens = [];
+    let logLines = [];
+
+    function logEvent(msg) {
+      logLines.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      if (logLines.length > 20) logLines.pop();
+      document.getElementById('event-log').innerHTML = logLines.join('<br/>');
+    }
+
+    function buildRing() {
+      ringTokens = [];
+      PHYSICAL_NODES.forEach((pNode, pIdx) => {
+        for (let v = 0; v < vnodeFactor; v++) {
+          // deterministic pseudo-hash token
+          const seed = (pIdx * 97 + v * 37 + 13) % 100;
+          const angle = (seed / 100) * 2 * Math.PI;
+          ringTokens.push({
+            pNode: pNode.id,
+            color: pNode.color,
+            alive: pNode.alive,
+            vId: `${pNode.id}-v${v+1}`,
+            angle: angle
+          });
+        }
+      });
+      ringTokens.sort((a, b) => a.angle - b.angle);
+      renderRing();
+      renderNodeTags();
+    }
+
+    function renderNodeTags() {
+      const bar = document.getElementById('node-status-bar');
+      bar.innerHTML = PHYSICAL_NODES.map((n, i) => `
+        <button class="node-tag ${n.alive ? 'alive' : 'dead'}" data-idx="${i}">
+          ${n.id} (${n.az}): ${n.alive ? 'HEALTHY' : 'DOWN'}
+        </button>
+      `).join('');
+      bar.querySelectorAll('.node-tag').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.idx);
+          PHYSICAL_NODES[idx].alive = !PHYSICAL_NODES[idx].alive;
+          logEvent(`Health toggle: ${PHYSICAL_NODES[idx].id} is now ${PHYSICAL_NODES[idx].alive ? 'HEALTHY' : 'OFFLINE (SIMULATED FAILURE)'}`);
+          buildRing();
+        };
+      });
+    }
+
+    function renderRing(activeKeyAngle = null, replicaAngles = []) {
+      const cvs = document.getElementById('ring-canvas');
+      const ctx = cvs.getContext('2d');
+      const cx = cvs.width / 2, cy = cvs.height / 2, r = 120;
+
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+      // Base ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+      ctx.strokeStyle = '#E5E0D8';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      // Zero token marker (top)
+      ctx.fillStyle = '#78716C';
+      ctx.font = '10px JetBrains Mono';
+      ctx.fillText('0 / 2^32', cx - 22, cy - r - 12);
+
+      // Virtual nodes
+      ringTokens.forEach(t => {
+        const x = cx + r * Math.cos(t.angle);
+        const y = cy + r * Math.sin(t.angle);
+
+        ctx.beginPath();
+        ctx.arc(x, y, t.alive ? 7 : 5, 0, 2 * Math.PI);
+        ctx.fillStyle = t.alive ? t.color : '#A8A29E';
+        ctx.fill();
+        ctx.strokeStyle = '#FAF8F4';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      // Highlight key & replica arcs if present
+      if (activeKeyAngle !== null) {
+        const kx = cx + (r - 20) * Math.cos(activeKeyAngle);
+        const ky = cy + (r - 20) * Math.sin(activeKeyAngle);
+
+        ctx.beginPath();
+        ctx.arc(kx, ky, 6, 0, 2 * Math.PI);
+        ctx.fillStyle = '#B45309';
+        ctx.fill();
+        ctx.strokeStyle = '#171717';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#171717';
+        ctx.font = 'bold 11px JetBrains Mono';
+        ctx.fillText('key_k', kx + 10, ky + 4);
+
+        // Draw connections to replicas
+        replicaAngles.forEach(ra => {
+          const rx = cx + r * Math.cos(ra.angle);
+          const ry = cy + r * Math.sin(ra.angle);
+          ctx.beginPath();
+          ctx.moveTo(kx, ky);
+          ctx.lineTo(rx, ry);
+          ctx.strokeStyle = ra.alive ? '#0F766E' : '#B91C1C';
+          ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+      }
+    }
+
+    let keyCounter = 1;
+    function simulateWrite() {
+      const keyName = `cart:user_${keyCounter++}`;
+      const keyAngle = Math.random() * 2 * Math.PI;
+
+      // Find first 3 distinct physical nodes clockwise
+      const replicas = [];
+      const seenNodes = new Set();
+      let idx = ringTokens.findIndex(t => t.angle >= keyAngle);
+      if (idx === -1) idx = 0;
+
+      let scanned = 0;
+      while (replicas.length < 3 && scanned < ringTokens.length * 2) {
+        const token = ringTokens[(idx + scanned) % ringTokens.length];
+        if (!seenNodes.has(token.pNode)) {
+          seenNodes.add(token.pNode);
+          replicas.push(token);
+        }
+        scanned++;
+      }
+
+      renderRing(keyAngle, replicas);
+
+      const aliveCount = replicas.filter(r => r.alive).length;
+      const wQuorum = 2;
+
+      if (aliveCount >= wQuorum) {
+        logEvent(`<strong>PUT ${keyName}</strong>: Replicas [${replicas.map(r => `${r.pNode}${r.alive ? '' : ' (DOWN)'}`).join(', ')}]. <strong>ACK count: ${aliveCount}/3 &ge; W(${wQuorum}) &rarr; <span style="color:var(--ok);">WRITE SUCCESS</span></strong>`);
+        if (aliveCount < 3) {
+          const deadNode = replicas.find(r => !r.alive);
+          logEvent(`&rarr; <em>Hinted Handoff</em>: Node D buffered a write hint for ${deadNode.pNode} (replay on reboot).`);
+        }
+      } else {
+        logEvent(`<strong>PUT ${keyName}</strong>: Replicas [${replicas.map(r => `${r.pNode}${r.alive ? '' : ' (DOWN)'}`).join(', ')}]. <strong>ACK count: ${aliveCount}/3 &lt; W(${wQuorum}) &rarr; <span style="color:var(--danger);">WRITE FAILED (QUORUM TIMEOUT)</span></strong>`);
+      }
+    }
+
+    function simulateRead() {
+      const keyName = `cart:user_${Math.max(1, keyCounter - 1)}`;
+      const aliveNodes = PHYSICAL_NODES.filter(n => n.alive);
+      const rQuorum = 2;
+
+      if (aliveNodes.length >= rQuorum) {
+        logEvent(`<strong>GET ${keyName}</strong> (R=2): Queried 2 replicas. One returned v2, one returned v1. Coordinator resolved conflict via Vector Clock &rarr; <span style="color:var(--ok);">READ 200 OK</span> + triggered async <em>Read Repair</em>.`);
+      } else {
+        logEvent(`<strong>GET ${keyName}</strong> (R=2): Available nodes ${aliveNodes.length} &lt; R(2) &rarr; <span style="color:var(--danger);">READ FAILED (QUORUM NOT REACHED)</span>`);
+      }
+    }
+
+    document.getElementById('btn-write-sim').onclick = simulateWrite;
+    document.getElementById('btn-read-sim').onclick = simulateRead;
+    document.getElementById('btn-reset-ring').onclick = () => {
+      PHYSICAL_NODES.forEach(n => n.alive = true);
+      logEvent('Reset all nodes to healthy status.');
+      buildRing();
+    };
+    document.getElementById('sel-vnodes').onchange = e => {
+      vnodeFactor = Number(e.target.value);
+      logEvent(`Virtual nodes set to ${vnodeFactor} tokens per physical node.`);
+      buildRing();
+    };
+    buildRing();
+
+    // ---------- CAPACITY CALCULATOR ----------
+    function updateCalc() {
+      const qps = Number(document.getElementById('c-qps').value);
+      const tb = Number(document.getElementById('c-tb').value);
+      const repN = Number(document.getElementById('c-rep').value);
+      const diskPerNode = Number(document.getElementById('c-disk').value);
+
+      document.getElementById('c-qps-val').textContent = qps.toLocaleString();
+      document.getElementById('c-tb-val').textContent = tb + ' TB';
+      document.getElementById('c-rep-val').textContent = repN;
+      document.getElementById('c-disk-val').textContent = diskPerNode + ' TB';
+
+      // 20% metadata overhead, 60% max disk utilization for LSM compactions
+      const totalReplicatedTB = tb * repN * 1.20;
+      const totalDiskNeeded = totalReplicatedTB / 0.60;
+      const nodesNeeded = Math.max(3, Math.ceil(totalDiskNeeded / diskPerNode));
+      const azNodes = Math.ceil(nodesNeeded / 3);
+      const balancedNodes = azNodes * 3;
+
+      const totalIOPS = qps * (0.2 * 2 + 0.8 * 2); // assuming balanced W=2, R=2
+      const iopsPerNode = Math.round(totalIOPS / balancedNodes);
+      const bwGbps = (qps * 1 * 8 * 2) / 1e6; // 1KB avg size, 2 hops
+
+      document.getElementById('out-nodes').textContent = balancedNodes;
+      document.getElementById('out-az-nodes').textContent = `${azNodes} / AZ`;
+      document.getElementById('out-iops-node').textContent = `${Math.round(iopsPerNode / 1000)}k`;
+      document.getElementById('out-total-tb').textContent = `${Math.round(totalReplicatedTB)} TB`;
+      document.getElementById('out-bw').textContent = `${bwGbps.toFixed(0)} Gbps`;
+      document.getElementById('out-bw-node').textContent = `~${(bwGbps / balancedNodes).toFixed(1)} Gbps / node`;
+      document.getElementById('out-tolerance').textContent = `${repN - 2} Node / Range`;
+    }
+    ['c-qps', 'c-tb', 'c-rep', 'c-disk'].forEach(id => document.getElementById(id).addEventListener('input', updateCalc));
+    updateCalc();
+
+    // ---------- FLASHCARDS ----------
+    const CARDS = [
+      { q: 'Why does standard consistent hashing without virtual nodes produce ~99% load imbalance?', a: 'With small node counts (N=100), the random gaps between nodes on the circle vary wildly. Mathematical proof shows coefficient of variation CV = sqrt((N-1)/(N+1)) ≈ 99%, causing some nodes to handle 2× their fair share.' },
+      { q: 'How many keys must be remapped when adding or removing a node in consistent hashing?', a: 'Only 1/N fraction of all keys (where N is the number of nodes). The remaining (N-1)/N keys remain on their existing nodes with zero movement, unlike modulo hashing which reshuffles ~99% of keys.' },
+      { q: 'Does W + R > N guarantee linearizability in a leaderless Dynamo system?', a: 'No! While write and read sets overlap, leaderless systems have no global lock: partial write failures leave phantom values on a subset of nodes, sloppy quorums read from un-synced nodes, and concurrent writes can be seen in different orders.' },
+      { q: 'What is a "Sloppy Quorum" and how does "Hinted Handoff" work?', a: 'If primary preference list nodes are down, healthy neighbor nodes outside the list accept the write (Sloppy Quorum) and store a local "hint". Once the primary node recovers, the hint is delivered and applied.' },
+      { q: 'What failure mode occurs when an isolated node recovers and receives thousands of buffered hints?', a: 'Hint Replay Storm: A flood of buffered hints overwhelms disk I/O and triggers continuous background LSM-tree compactions, starving client read traffic and causing p99 latency spikes. Mitigate with hint replay rate limiting and compaction bandwidth throttling.' },
+      { q: 'Why can Last-Write-Wins (LWW) silently lose data even with NTP synchronization?', a: 'NTP clocks drift by 10–50ms, experience step adjustments, and suffer leap seconds. A client write with a timestamp 20ms in the future will silently overwrite newer legitimate writes whose clocks run slightly slower.' },
+      { q: 'When do Vector Clocks produce "siblings", and how does the application handle them?', a: 'When two concurrent writes occur with non-dominating vector clocks (neither clock subsumes the other). Dynamo retains both values as siblings, and hands them to the client application on GET for domain-specific reconciliation (e.g., set union of cart items).' },
+      { q: 'What causes Vector Clock explosion, and how do systems prune them safely?', a: 'Keys modified by hundreds of ephemeral coordinator nodes accumulate long actor tuples. Systems prune old entries using timestamp-based threshold decay (e.g., capping at 10 actors), trading occasional false concurrent conflicts for bounded header size.' },
+      { q: 'How does Read Repair work, and why is it insufficient for cold keys?', a: 'On a read with R=2, if the coordinator notices one replica returned an older version than another, it returns the newest to the client and fires an async background write to repair the stale replica. It is insufficient because keys that are never read will never be repaired!' },
+      { q: 'How do Merkle Trees allow two replicas to discover divergent keys with minimal bandwidth?', a: 'Each replica builds a hierarchical hash tree of its token ranges. Comparing just the root hashes (32 bytes) verifies if millions of keys match. If roots differ, tree traversal pinpoints the exact out-of-sync leaf blocks without streaming entire datasets.' },
+      { q: 'Why must LSM-Tree storage nodes reserve ~40% disk headroom for compactions?', a: 'LSM compaction merges multiple SSTables into a new sorted SSTable on disk. During large compactions, both the old SSTables and the new merged SSTable exist simultaneously until the old ones are unlinked, requiring up to 2× temporary space.' },
+      { q: 'How does the Gossip protocol (SWIM/Scuttlebutt) achieve decentralized failure detection?', a: 'Each node periodically selects a random peer and exchanges heartbeat generation numbers and membership digests. Information spreads exponentially (O(log N) rounds) without any single point of failure or centralized master.' }
+    ];
+
+    const LS_KEY = 'sdlab_w03_cards_v1';
+    let mastered = new Set(JSON.parse(localStorage.getItem(LS_KEY) || '[]'));
+    let fcFilterUnmastered = false, fcIdx = 0, fcFlipped = false;
+
+    function getVisible() {
+      const all = CARDS.map((_, i) => i);
+      return fcFilterUnmastered ? all.filter(i => !mastered.has(i)) : all;
+    }
+    function renderCard() {
+      const vis = getVisible();
+      document.getElementById('fc-progress').textContent = `${mastered.size} / ${CARDS.length} mastered`;
+      if (!vis.length) {
+        document.getElementById('fc-side').textContent = 'ALL CARDS MASTERED';
+        document.getElementById('fc-text').className = 'fc-text';
+        document.getElementById('fc-text').textContent = 'Outstanding! All 12 Week 03 cards mastered. Reset or toggle filter to review.';
+        return;
+      }
+      if (fcIdx >= vis.length) fcIdx = 0;
+      if (fcIdx < 0) fcIdx = vis.length - 1;
+      const real = vis[fcIdx];
+      document.getElementById('fc-side').textContent = `${fcFlipped ? 'ANSWER' : 'PROMPT'} · CARD ${fcIdx + 1} OF ${vis.length} ${mastered.has(real) ? '· MASTERED' : ''} · CLICK TO FLIP`;
+      const t = document.getElementById('fc-text');
+      t.className = fcFlipped ? 'fc-answer' : 'fc-text';
+      t.textContent = fcFlipped ? CARDS[real].a : CARDS[real].q;
+    }
+    document.getElementById('flashcard').onclick = () => { fcFlipped = !fcFlipped; renderCard(); };
+    document.getElementById('fc-prev').onclick = () => { fcIdx--; fcFlipped = false; renderCard(); };
+    document.getElementById('fc-next').onclick = () => { fcIdx++; fcFlipped = false; renderCard(); };
+    document.getElementById('fc-master').onclick = () => { const v = getVisible(); if (!v.length) return; mastered.add(v[fcIdx]); localStorage.setItem(LS_KEY, JSON.stringify([...mastered])); fcFlipped = false; if (!fcFilterUnmastered) fcIdx++; renderCard(); };
+    document.getElementById('fc-review').onclick = () => { const v = getVisible(); if (!v.length) return; mastered.delete(v[fcIdx]); localStorage.setItem(LS_KEY, JSON.stringify([...mastered])); fcFlipped = false; fcIdx++; renderCard(); };
+    document.getElementById('fc-filter').onclick = e => { fcFilterUnmastered = !fcFilterUnmastered; e.target.textContent = fcFilterUnmastered ? 'Filter: Needs Review' : 'Filter: All Cards'; fcIdx = 0; fcFlipped = false; renderCard(); };
+    document.getElementById('fc-reset').onclick = () => { mastered.clear(); localStorage.removeItem(LS_KEY); fcIdx = 0; fcFlipped = false; renderCard(); };
+    renderCard();
+
+    // ---------- QUIZ ----------
+    const QUIZ = [
+      {
+        q: '1. An interviewer asks: "In our Dynamo cluster with N=3, W=2, R=2, does W + R > N guarantee strong consistency (linearizability)?" What is the Senior (L5) answer?',
+        opts: [
+          'Yes, because the pigeonhole principle proves the read set and write set always overlap by 1 node.',
+          'No, because partial write failures can leave phantom uncommitted writes on a minority of replicas, and sloppy quorums read from temporary un-synced nodes.',
+          'Yes, provided all nodes use UTC clock timestamps.',
+          'No, because consistent hashing only works for read operations.'
+        ],
+        ans: 1,
+        exp: 'While the read and write sets overlap, leaderless systems lack two-phase commit. Partial writes where only 1 replica accepts before timeout leave divergent values, and sloppy quorums route around partition boundaries.'
+      },
+      {
+        q: '2. Node B in AZ-2 is partitioned for 3 hours. When connectivity restores, thousands of buffered hinted handoffs flush to Node B at once, pushing disk I/O to 100% and causing user reads to time out. What is the production mitigation?',
+        opts: [
+          'Disable Hinted Handoff completely and rely exclusively on weekly full disk backups.',
+          'Token-bucket rate limiting on hint delivery + strict background LSM compaction bandwidth throttling (max_compaction_bytes_per_sec).',
+          'Increase the JVM heap to 512 GB on Node B.',
+          'Switch from Consistent Hashing to Modulo Hashing.'
+        ],
+        ans: 1,
+        exp: 'Rate-limiting hint streaming and throttling compaction bandwidth prevents recovered nodes from exhausting disk I/O and starving client query traffic.'
+      },
+      {
+        q: '3. A candidate designs an e-commerce shopping cart using Cassandra with Last-Write-Wins (LWW). Why might the interviewer push back for an L5 candidate?',
+        opts: [
+          'Cassandra cannot store JSON data.',
+          'NTP clock drift across servers means a write with an ahead timestamp can silently overwrite and delete concurrent cart additions.',
+          'LWW requires a centralized ZooKeeper leader on every write.',
+          'LWW only works if replication factor N is an even number.'
+        ],
+        ans: 1,
+        exp: 'Under LWW, server clock skew causes silent data loss. For shopping carts where losing customer purchases loses revenue, Vector Clocks with application-assisted cart merging is the canonical resilient design.'
+      },
+      {
+        q: '4. Why is Merkle Tree Anti-Entropy preferred over full table streaming for healing replica drift?',
+        opts: [
+          'Merkle trees encrypt data on disk so attackers cannot read it.',
+          'Exchanging only root hashes (32 bytes) confirms if millions of keys match; traversal isolates only the exact divergent leaf ranges without transferring untouched data.',
+          'Merkle trees eliminate the need for Write-Ahead Logs.',
+          'Merkle trees allow single-node transactions.'
+        ],
+        ans: 1,
+        exp: 'Hierarchical hash trees allow replicas to verify that a massive token range is synchronized in 1 network hop (root hash match), streaming only the divergent subtrees if hashes differ.'
+      },
+      {
+        q: '5. When sizing disk capacity for an LSM-tree based storage node (like Dynamo or Cassandra), why must you provision for a maximum of 50–60% disk utilization?',
+        opts: [
+          'Because Linux ext4 filesystems corrupt if they exceed 60% capacity.',
+          'LSM compactions merge multiple SSTables into a new sorted table, temporarily requiring double the disk space during large compaction sweeps before unlinking old tables.',
+          'Virtual nodes each reserve a dedicated 1 TB partition on disk.',
+          'The Gossip protocol requires 40% of disk space for heartbeat logs.'
+        ],
+        ans: 1,
+        exp: 'During major/tiered compactions, the engine writes the newly merged SSTables alongside the old SSTables before deleting the old files. Running above 60–70% disk risks out-of-disk crashes during compactions.'
+      }
+    ];
+
+    const qa = new Map();
+    function renderQuiz() {
+      const c = document.getElementById('quiz-container');
+      c.innerHTML = QUIZ.map((item, qi) => {
+        const picked = qa.get(qi), done = picked !== undefined;
+        return `<div class="quiz-item"><h3 class="quiz-q">${item.q}</h3>${
+          item.opts.map((opt, oi) => {
+            let cls = 'quiz-opt';
+            if (done) { if (oi === item.ans) cls += ' correct'; else if (oi === picked) cls += ' wrong'; }
+            return `<button class="${cls}" data-q="${qi}" data-o="${oi}" ${done ? 'disabled' : ''}>${opt}</button>`;
+          }).join('')
+        }<div class="quiz-exp ${done ? 'show' : ''}"><strong>Explanation:</strong> ${item.exp}</div></div>`;
+      }).join('');
+      let score = 0; qa.forEach((o, q) => { if (QUIZ[q].ans === o) score++; });
+      document.getElementById('quiz-score').textContent = `Score: ${score} / ${QUIZ.length}`;
+      c.querySelectorAll('.quiz-opt').forEach(b => b.onclick = () => { qa.set(Number(b.dataset.q), Number(b.dataset.o)); renderQuiz(); });
+    }
+    renderQuiz();
+    bindZoom();
+  </script>
+</body>
+</html>
