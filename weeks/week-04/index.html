@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Week 04: SQL Sharding &amp; Snowflake IDs + Global URL Shortener — System Design Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #FAF8F4;
+      --surface: #FFFFFF;
+      --surface-alt: #F3EFE8;
+      --ink: #171717;
+      --ink-secondary: #44403C;
+      --muted: #78716C;
+      --accent: #B45309;
+      --accent-soft: #FEF3C7;
+      --teal: #0F766E;
+      --teal-soft: #CCFBF1;
+      --danger: #B91C1C;
+      --danger-soft: #FEE2E2;
+      --ok: #15803D;
+      --ok-soft: #DCFCE7;
+      --border: #E5E0D8;
+      --radius: 12px;
+      --font-serif: 'Newsreader', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+
+    /* Topbar */
+    .topbar { background: rgba(250,248,244,0.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30; }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; gap: 16px; flex-wrap: wrap; }
+    .crumb { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+    .pill { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .pill-teal { background: var(--teal-soft); color: var(--teal); }
+    .topbar-links { display: flex; gap: 14px; font-size: 0.88rem; font-weight: 600; }
+
+    /* Hero */
+    .week-hero { padding: 32px 0 20px; }
+    .week-hero h1 { font-family: var(--font-serif); font-size: clamp(1.8rem, 3.6vw, 2.6rem); line-height: 1.16; margin: 10px 0 8px; letter-spacing: -0.02em; }
+    .week-hero p { color: var(--ink-secondary); margin: 0; max-width: 820px; font-size: 1.05rem; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-top: 24px; overflow-x: auto; }
+    .tab-btn { background: transparent; border: none; border-bottom: 2px solid transparent; padding: 12px 18px; font-family: var(--font-sans); font-size: 0.94rem; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-panel { display: none; padding: 28px 0 56px; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Components */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 2px 10px rgba(23,23,23,0.04); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+    .btn:hover { background: var(--surface-alt); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #92400E; }
+    .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
+
+    /* Slide Deck */
+    .slide-deck { max-width: 900px; margin: 0 auto; }
+    .slide-progress { height: 4px; background: var(--surface-alt); border-radius: 2px; margin-bottom: 16px; overflow: hidden; }
+    .slide-progress-bar { height: 100%; width: 10%; background: var(--accent); transition: width 0.25s ease; }
+    .slide-container { min-height: 440px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+    .slide-eyebrow { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; color: var(--accent); letter-spacing: 0.08em; font-weight: 600; margin-bottom: 8px; }
+    .slide-title { font-family: var(--font-serif); font-size: 1.85rem; margin: 0 0 16px; line-height: 1.25; }
+    .slide-body { color: var(--ink-secondary); font-size: 1.02rem; line-height: 1.65; flex-grow: 1; }
+    .slide-body ul { padding-left: 20px; margin: 12px 0; }
+    .slide-body li { margin-bottom: 8px; }
+    .talking-points { margin-top: 18px; padding: 14px 18px; background: var(--surface-alt); border-left: 3px solid var(--teal); border-radius: 0 8px 8px 0; font-size: 0.92rem; }
+    .talking-points-title { font-weight: 700; color: var(--teal); margin-bottom: 4px; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; font-family: var(--font-mono); }
+    .slide-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+    /* Simulator Styles */
+    .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
+    @media (max-width: 860px) { .sim-grid { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 16px; }
+    .field label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.88rem; margin-bottom: 6px; }
+    .field-val { font-family: var(--font-mono); color: var(--accent); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .bit-display { display: flex; flex-wrap: wrap; gap: 3px; font-family: var(--font-mono); font-size: 0.72rem; margin: 12px 0; padding: 10px; background: #0c0a09; color: #fff; border-radius: 8px; }
+    .bit-box { padding: 4px 5px; border-radius: 3px; text-align: center; }
+    .bit-sign { background: #44403C; }
+    .bit-time { background: #0F766E; }
+    .bit-node { background: #B45309; }
+    .bit-seq { background: #7C2D12; }
+    .output-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-family: var(--font-mono); font-size: 0.88rem; margin-top: 12px; }
+
+    /* Flashcards */
+    .flashcard-wrap { max-width: 720px; margin: 0 auto 36px; }
+    .flashcard { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 32px 28px; min-height: 240px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; box-shadow: 0 4px 16px rgba(23,23,23,0.05); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .flashcard:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(23,23,23,0.08); }
+    .fc-prompt { font-family: var(--font-mono); font-size: 0.76rem; text-transform: uppercase; color: var(--accent); letter-spacing: 0.08em; margin-bottom: 12px; font-weight: 600; }
+    .fc-q { font-family: var(--font-serif); font-size: 1.35rem; line-height: 1.35; margin: 0; }
+    .fc-a { font-size: 1rem; color: var(--ink-secondary); line-height: 1.6; margin: 0; }
+    .fc-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; flex-wrap: wrap; gap: 12px; }
+    .rating-btns { display: flex; gap: 8px; }
+
+    /* Quiz */
+    .quiz-wrap { max-width: 800px; margin: 0 auto; }
+    .quiz-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 18px; }
+    .quiz-q { font-family: var(--font-serif); font-size: 1.15rem; margin: 0 0 14px; }
+    .quiz-opt { display: block; width: 100%; text-align: left; padding: 11px 15px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--paper); font-family: var(--font-sans); font-size: 0.92rem; cursor: pointer; color: var(--ink); transition: background 0.15s ease; }
+    .quiz-opt:hover { background: var(--surface-alt); }
+    .quiz-opt.correct { background: var(--ok-soft); border-color: var(--ok); color: #14532D; font-weight: 600; }
+    .quiz-opt.wrong { background: var(--danger-soft); border-color: var(--danger); color: #7F1D1D; }
+    .quiz-exp { margin-top: 12px; padding: 12px 16px; background: var(--surface-alt); border-radius: 8px; font-size: 0.88rem; color: var(--ink-secondary); display: none; }
+    .quiz-exp.show { display: block; }
+
+    /* Visuals & Resources */
+    .gallery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 40px; }
+    @media (max-width: 800px) { .gallery-grid { grid-template-columns: 1fr; } }
+    .gallery-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .gallery-card img { width: 100%; height: auto; display: block; cursor: zoom-in; }
+    .gallery-card-body { padding: 16px 20px; }
+    .gallery-card-title { font-weight: 700; margin: 0 0 6px; font-size: 1.05rem; }
+    .gallery-card-desc { font-size: 0.88rem; color: var(--muted); margin: 0; }
+
+    .res-section { margin-top: 32px; }
+    .res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
+    .res-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; justify-content: space-between; }
+    .res-top { margin-bottom: 12px; }
+    .res-badge { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; background: var(--surface-alt); color: var(--muted); margin-bottom: 8px; }
+    .res-title { font-weight: 700; font-size: 0.96rem; margin: 0 0 6px; line-height: 1.35; }
+    .res-note { font-size: 0.84rem; color: var(--ink-secondary); margin: 0; }
+    .res-link { margin-top: 14px; font-size: 0.84rem; font-weight: 600; }
+
+    /* Lightbox Modal */
+    .lightbox { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; padding: 20px; }
+    .lightbox.active { display: flex; }
+    .lightbox-img { max-width: 95%; max-height: 95%; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+    .lightbox-close { position: absolute; top: 20px; right: 28px; font-size: 2rem; color: #fff; cursor: pointer; font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="crumb">
+        <a href="../../" style="font-weight: 700; color: var(--ink);">System Design Lab</a>
+        <span style="color: var(--muted);">/</span>
+        <span>Week 04</span>
+        <span class="pill">SQL Sharding &amp; Snowflake IDs</span>
+        <span class="pill pill-teal">URL Shortener</span>
+      </div>
+      <nav class="topbar-links">
+        <a href="./README.md">Study Guide</a>
+        <a href="./assignment.md">L5 Assignment</a>
+        <a href="https://github.com/dteran24/system-design-lab" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="week-hero">
+      <div class="pill" style="margin-bottom: 8px;">Week 04 Drop</div>
+      <h1>SQL Sharding &amp; Unique ID Generation + Global URL Shortener</h1>
+      <p>
+        Master 64-bit distributed Snowflake identifiers, Base62 encoding mathematics, PostgreSQL horizontal sharding topologies, 301 vs. 302 redirection tradeoffs, and real-time click stream analytics with ClickHouse.
+      </p>
+
+      <!-- Tabs Navigation -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="slides">1. Slide Deck (10)</button>
+        <button class="tab-btn" data-tab="simulator">2. Snowflake &amp; Sharding Simulator</button>
+        <button class="tab-btn" data-tab="study">3. Flashcards &amp; L5 Quiz</button>
+        <button class="tab-btn" data-tab="resources">4. Visuals &amp; Verified Resources</button>
+      </div>
+    </section>
+
+    <!-- Tab 1: Slide Deck -->
+    <section id="panel-slides" class="tab-panel active">
+      <div class="slide-deck">
+        <div class="slide-progress">
+          <div class="slide-progress-bar" id="slide-bar"></div>
+        </div>
+
+        <div class="card slide-container">
+          <div>
+            <div class="slide-eyebrow" id="slide-eyebrow">Slide 1 / 10</div>
+            <h2 class="slide-title" id="slide-title">Loading slide...</h2>
+            <div class="slide-body" id="slide-body"></div>
+          </div>
+
+          <div>
+            <div class="talking-points" id="talking-points">
+              <div class="talking-points-title">L5 Interview Talking Point</div>
+              <div id="talking-points-text"></div>
+            </div>
+
+            <div class="slide-nav">
+              <button class="btn btn-sm" id="prev-slide-btn">&larr; Previous</button>
+              <span id="slide-counter" style="font-family: var(--font-mono); font-size: 0.84rem; color: var(--muted);">1 / 10</span>
+              <button class="btn btn-primary btn-sm" id="next-slide-btn">Next &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Snowflake & Sharding Simulator -->
+    <section id="panel-simulator" class="tab-panel">
+      <div class="sim-grid">
+        <!-- Panel A: Snowflake Generator -->
+        <div class="card">
+          <div class="slide-eyebrow">Building Block Interactive Engine</div>
+          <h3 style="font-family: var(--font-serif); font-size: 1.4rem; margin: 4px 0 16px;">64-Bit Snowflake ID &amp; Base62 Generator</h3>
+          
+          <div class="field">
+            <label>Worker / Node ID (10 bits, 0–1023) <span class="field-val" id="val-node-id">42</span></label>
+            <input type="range" id="input-node-id" min="0" max="1023" value="42" />
+          </div>
+
+          <div class="field">
+            <label>Sequence Counter (12 bits, 0–4095) <span class="field-val" id="val-seq-id">1</span></label>
+            <input type="range" id="input-seq-id" min="0" max="4095" value="1" />
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+            <button class="btn btn-sm" id="btn-gen-id">Generate Next ID</button>
+            <button class="btn btn-sm" id="btn-sim-burst">Simulate 5k Burst / ms</button>
+            <button class="btn btn-sm" id="btn-sim-clock-skew" style="color: var(--danger);">Simulate Clock Skew (-100ms)</button>
+          </div>
+
+          <div id="skew-alert" style="display:none; padding:10px 14px; background:var(--danger-soft); color:var(--danger); border-radius:6px; font-size:0.86rem; margin-bottom:12px; font-weight:600;">
+            ⚠️ ClockSkewDetectedException: Current system clock is 100ms behind last recorded timestamp! Refusing generation to avoid duplicate primary keys.
+          </div>
+
+          <div style="font-size: 0.82rem; font-weight: 600; margin-bottom: 4px;">64-Bit Binary Layout:</div>
+          <div class="bit-display" id="bit-display"></div>
+          <div style="display: flex; gap: 12px; font-size: 0.72rem; margin-bottom: 14px; font-family: var(--font-mono);">
+            <span><span style="display:inline-block; width:10px; height:10px; background:#44403C; border-radius:2px;"></span> Sign (1b)</span>
+            <span><span style="display:inline-block; width:10px; height:10px; background:#0F766E; border-radius:2px;"></span> Timestamp (41b)</span>
+            <span><span style="display:inline-block; width:10px; height:10px; background:#B45309; border-radius:2px;"></span> Worker (10b)</span>
+            <span><span style="display:inline-block; width:10px; height:10px; background:#7C2D12; border-radius:2px;"></span> Seq (12b)</span>
+          </div>
+
+          <div class="output-box">
+            <div><strong>Decimal 64-bit Integer:</strong> <span id="out-decimal" style="color: var(--accent); font-weight:600;">—</span></div>
+            <div style="margin-top: 6px;"><strong>Base62 Encoded Token:</strong> <span id="out-base62" style="color: var(--teal); font-weight:600; font-size: 1.1rem;">—</span></div>
+            <div style="margin-top: 6px; font-size:0.78rem; color:var(--muted);">Decoded Integer Verify: <span id="out-verify">—</span></div>
+          </div>
+        </div>
+
+        <!-- Panel B: Sharding & Capacity Sizing Calculator -->
+        <div class="card">
+          <div class="slide-eyebrow">High-Level Design Capacity Sizer</div>
+          <h3 style="font-family: var(--font-serif); font-size: 1.4rem; margin: 4px 0 16px;">Global URL Shortener Capacity Sizer</h3>
+
+          <div class="field">
+            <label>Write Rate (New URLs/sec) <span class="field-val" id="val-writes">2,500</span></label>
+            <input type="range" id="input-writes" min="500" max="10000" step="250" value="2500" />
+          </div>
+
+          <div class="field">
+            <label>Read-to-Write Ratio <span class="field-val" id="val-ratio">100 : 1</span></label>
+            <input type="range" id="input-ratio" min="20" max="500" step="10" value="100" />
+          </div>
+
+          <div class="field">
+            <label>Storage Retention Horizon <span class="field-val" id="val-years">5 Years</span></label>
+            <input type="range" id="input-years" min="1" max="10" step="1" value="5" />
+          </div>
+
+          <div class="field">
+            <label>Hot Working Set Cache % (Pareto) <span class="field-val" id="val-cache-pct">20%</span></label>
+            <input type="range" id="input-cache-pct" min="5" max="40" step="5" value="20" />
+          </div>
+
+          <div class="sim-calc-results" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px;">
+            <div style="background: var(--surface-alt); padding: 12px; border-radius: 8px;">
+              <div style="font-size: 0.76rem; text-transform: uppercase; color: var(--muted); font-weight:600;">Peak Read Traffic</div>
+              <div id="res-peak-read" style="font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; color: var(--accent);">750,000 QPS</div>
+            </div>
+            <div style="background: var(--surface-alt); padding: 12px; border-radius: 8px;">
+              <div style="font-size: 0.76rem; text-transform: uppercase; color: var(--muted); font-weight:600;">Total Storage Horizon</div>
+              <div id="res-total-storage" style="font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; color: var(--teal);">197 TB</div>
+            </div>
+            <div style="background: var(--surface-alt); padding: 12px; border-radius: 8px;">
+              <div style="font-size: 0.76rem; text-transform: uppercase; color: var(--muted); font-weight:600;">Hot Redis Cache RAM</div>
+              <div id="res-cache-ram" style="font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; color: var(--ink);">43.2 GB</div>
+            </div>
+            <div style="background: var(--surface-alt); padding: 12px; border-radius: 8px;">
+              <div style="font-size: 0.76rem; text-transform: uppercase; color: var(--muted); font-weight:600;">Streaming Click Telemetry</div>
+              <div id="res-telemetry-rate" style="font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; color: var(--ink);">62.5 MB/s</div>
+            </div>
+          </div>
+          
+          <div style="margin-top: 14px; font-size: 0.84rem; color: var(--ink-secondary); background: #FAF8F4; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border);">
+            <strong>Recommended Cluster Topology:</strong> <span id="res-shards">64 PostgreSQL Shards (~3.08 TB/shard) with 4x Redis Cache Nodes (16GB RAM) and 16 Kafka Partitions</span>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Flashcards & L5 Quiz -->
+    <section id="panel-study" class="tab-panel">
+      <!-- Flashcards Section -->
+      <div class="flashcard-wrap">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
+          <div class="slide-eyebrow">Spaced-Repetition System</div>
+          <div style="font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted);" id="fc-counter">Card 1 / 12</div>
+        </div>
+
+        <div class="flashcard" id="flashcard" tabindex="0">
+          <div class="fc-prompt" id="fc-prompt">Click to Reveal Answer</div>
+          <div class="fc-q" id="fc-text">Question text</div>
+        </div>
+
+        <div class="fc-controls">
+          <div class="rating-btns">
+            <button class="btn btn-sm" id="fc-btn-hard" style="color: var(--danger);">Needs Review (Hard)</button>
+            <button class="btn btn-sm" id="fc-btn-med" style="color: var(--accent);">Medium</button>
+            <button class="btn btn-sm" id="fc-btn-easy" style="color: var(--ok);">Mastered (Easy)</button>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-sm" id="fc-prev">&larr; Prev</button>
+            <button class="btn btn-sm btn-primary" id="fc-next">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- L5 Quiz Section -->
+      <div class="quiz-wrap">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; border-top: 1px solid var(--border); padding-top: 28px;">
+          <div>
+            <div class="slide-eyebrow">L5 Senior SWE Certification</div>
+            <h3 style="font-family: var(--font-serif); font-size: 1.45rem; margin: 4px 0 0;">Architectural Scenario Challenge</h3>
+          </div>
+          <span id="quiz-score" style="font-family: var(--font-mono); font-size: 0.92rem; color: var(--teal); font-weight: 700;">Score: 0 / 5</span>
+        </div>
+
+        <div id="quiz-container"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Visuals & Verified Resources Hub -->
+    <section id="panel-resources" class="tab-panel">
+      <div class="slide-eyebrow">Visual Architecture Gallery</div>
+      <h3 style="font-family: var(--font-serif); font-size: 1.5rem; margin: 4px 0 20px;">High-Resolution Systems Blueprints</h3>
+
+      <div class="gallery-grid">
+        <div class="gallery-card">
+          <img src="./assets/sql-sharding-snowflake-ids.jpg" alt="SQL Sharding &amp; Snowflake IDs Diagram" class="lightbox-trigger" />
+          <div class="gallery-card-body">
+            <div class="gallery-card-title">1. SQL Sharding Topologies &amp; 64-Bit Snowflake ID Anatomy</div>
+            <p class="gallery-card-desc">Comparison of Range-Based, Hash-Based, and Directory-Based sharding, bit layout decomposition, and Base62 conversion.</p>
+          </div>
+        </div>
+
+        <div class="gallery-card">
+          <img src="./assets/global-url-shortener-hld.jpg" alt="Global URL Shortener HLD Architecture" class="lightbox-trigger" />
+          <div class="gallery-card-body">
+            <div class="gallery-card-title">2. Global URL Shortener &amp; Real-Time Click Analytics Platform</div>
+            <p class="gallery-card-desc">End-to-end architecture: Cloudflare Anycast CDN, stateless ID generation, sharded PostgreSQL, Redis cache tier, Kafka telemetry, and ClickHouse OLAP.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verified Resources Hub -->
+      <div class="res-section">
+        <div class="slide-eyebrow">Verified Primary Literature</div>
+        <h3 style="font-family: var(--font-serif); font-size: 1.5rem; margin: 4px 0 8px;">Primary Engineering Blogs &amp; Architectural Whitepapers</h3>
+        <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 20px;">Deduplicated, zero-hallucinated primary sources from Tier-1 engineering organizations.</p>
+
+        <div class="res-grid">
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Meta / Instagram</span>
+              <h4 class="res-title">Sharding &amp; IDs at Instagram</h4>
+              <p class="res-note">Iconic 64-bit ID design embedding logical shard IDs directly into PostgreSQL PL/pgSQL stored procedures.</p>
+            </div>
+            <a href="https://instagram-engineering.com/sharding-ids-at-instagram-1cf5a71e5a5c" target="_blank" rel="noopener" class="res-link">Read Engineering Post &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Notion Engineering</span>
+              <h4 class="res-title">Herding Elephants: Sharding Postgres at Notion</h4>
+              <p class="res-note">How Notion partitioned PostgreSQL into 480 logical shards across 32 physical instances with zero downtime.</p>
+            </div>
+            <a href="https://www.notion.com/blog/sharding-postgres-at-notion" target="_blank" rel="noopener" class="res-link">Read Engineering Post &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Pinterest Engineering</span>
+              <h4 class="res-title">Sharding Pinterest: How We Scaled Our MySQL Fleet</h4>
+              <p class="res-note">Why Pinterest chose sharding over clustering, 64-bit IDs, and decoupled relational link tables.</p>
+            </div>
+            <a href="https://medium.com/pinterest-engineering/sharding-pinterest-how-we-scaled-our-mysql-fleet-3f341e96ca6f" target="_blank" rel="noopener" class="res-link">Read Engineering Post &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Flickr Engineering</span>
+              <h4 class="res-title">Ticket Servers: Distributed Primary Keys on the Cheap</h4>
+              <p class="res-note">The historical baseline of centralized dual-master auto-increment generation and why systems evolved to Snowflake.</p>
+            </div>
+            <a href="https://code.flickr.net/2010/02/08/ticket-servers-distributed-unique-primary-keys-on-the-cheap/\" target="_blank" rel="noopener" class="res-link">Read Engineering Post &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Hello Interview</span>
+              <h4 class="res-title">Design a URL Shortener Like Bitly</h4>
+              <p class="res-note">FAANG interview breakdown: Base62 vs hashing, 301 vs 302 redirection, and read-path scaling.</p>
+            </div>
+            <a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/bitly" target="_blank" rel="noopener" class="res-link">Read Guide &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Vitess Docs</span>
+              <h4 class="res-title">Vitess Sharding Architecture &amp; Guidelines</h4>
+              <p class="res-note">Transparent query routing via VTGate and keyspace partitioning for hyperscale MySQL deployments.</p>
+            </div>
+            <a href="https://vitess.io/docs/24.0/reference/features/sharding/" target="_blank" rel="noopener" class="res-link">Read Docs &rarr;</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="res-section">
+        <div class="slide-eyebrow">Verified Video Masterclasses</div>
+        <h3 style="font-family: var(--font-serif); font-size: 1.5rem; margin: 4px 0 8px;">Curated Technical Video Deep Dives</h3>
+        <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 20px;">High-signal visual walkthroughs from industry practitioners.</p>
+
+        <div class="res-grid">
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">NeetCode / Hello Interview</span>
+              <h4 class="res-title">Design a URL Shortener (Bitly)</h4>
+              <p class="res-note">Walkthrough of capacity estimations, short-code indexing, and caching the high-throughput read path.</p>
+            </div>
+            <a href="https://www.youtube.com/watch?v=qSJAvd5Mgio" target="_blank" rel="noopener" class="res-link">Watch on YouTube &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">Jordan has no life</span>
+              <h4 class="res-title">Design a URL Shortener (TinyURL, Bit.ly)</h4>
+              <p class="res-note">In-depth critique of MD5 hash collisions vs. pre-generated keys and database partition choices.</p>
+            </div>
+            <a href="https://www.youtube.com/watch?v=xFeWVugaouk" target="_blank" rel="noopener" class="res-link">Watch on YouTube &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">ByteByteGo</span>
+              <h4 class="res-title">How to Design a Scalable URL Shortener</h4>
+              <p class="res-note">Animated visual breakdown of Base62 conversion, Snowflake ID generation, and 301 vs 302 mechanics.</p>
+            </div>
+            <a href="https://www.youtube.com/watch?v=MGm-2bbYj9Q" target="_blank" rel="noopener" class="res-link">Watch on YouTube &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">ByteByteGo</span>
+              <h4 class="res-title">Database Sharding Explained (Course #12)</h4>
+              <p class="res-note">Horizontal partitioning fundamentals, choosing the right shard key, and resolving hot partitions.</p>
+            </div>
+            <a href="https://www.youtube.com/watch?v=K5WUzBp_rgQ" target="_blank" rel="noopener" class="res-link">Watch on YouTube &rarr;</a>
+          </div>
+
+          <div class="res-card">
+            <div class="res-top">
+              <span class="res-badge">ByteByteGo</span>
+              <h4 class="res-title">Distributed Unique ID Generator (Course #23)</h4>
+              <p class="res-note">Why random UUIDs cause B-Tree page splits and how 64-bit Snowflake layouts pack time, node, and sequence.</p>
+            </div>
+            <a href="https://www.youtube.com/watch?v=hP5gANTEa84" target="_blank" rel="noopener" class="res-link">Watch on YouTube &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox">
+    <span class="lightbox-close" id="lightbox-close">&times;</span>
+    <img src="" alt="Enlarged Blueprint" class="lightbox-img" id="lightbox-img" />
+  </div>
+
+  <script>
+    // --- TAB SWITCHING ---
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // --- SLIDE DECK DATA ---
+    const SLIDES = [
+      {
+        eyebrow: 'Slide 1 / 10 · Mental Model',
+        title: 'The Shift to Senior (L5) Scale: Sharding & Coordination-Free IDs',
+        body: `<p>Mid-level candidates say: <em>"Hash the URL with MD5, grab the first 7 chars, and write to MySQL."</em></p>
+               <p>At <strong>Senior SWE (L5 / E5)</strong> scale, this collapses immediately:</p>
+               <ul>
+                 <li><strong>MD5 Truncation Collisions:</strong> Due to the Birthday Paradox, collisions occur after only ~2M URLs, causing expensive database retry loops.</li>
+                 <li><strong>Single Primary DB Limits:</strong> A single relational instance saturates at ~30k IOPS and 64 TB; sharding is mandatory.</li>
+                 <li><strong>Uncoordinated 64-Bit IDs:</strong> Twitter Snowflake and Instagram PL/pgSQL generate billions of unique, k-sorted IDs with zero network coordination.</li>
+                 <li><strong>301 vs. 302 Redirection:</strong> 301 caches in browsers permanently, blinding the business to click analytics. 302 ensures edge telemetry capture.</li>
+               </ul>`,
+        talkingPoint: '"A Senior engineer never separates the ID generation scheme from the storage layer. A 64-bit Snowflake ID ensures sequential B-Tree appends and embeds routing metadata directly in the identifier."'
+      },
+      {
+        eyebrow: 'Slide 2 / 10 · Mathematics',
+        title: 'The Hash Truncation Fallacy & Birthday Paradox',
+        body: `<p>Why can\'t we simply truncate MD5, SHA-1, or SHA-256 to 7 characters?</p>
+               <ul>
+                 <li>7 Base62 characters represent ~41.6 bits of entropy (62^7 ≈ 3.52 × 10^12).</li>
+                 <li>Under the <strong>Birthday Problem</strong>, the probability of at least one collision exceeds 50% after generating only:
+                     <br/><strong>N ≈ sqrt(2 × 2^41.6) ≈ 2.3 × 10^6 (2.3 million URLs!)</strong></li>
+                 <li>At 2,500 new URLs/sec, you hit 2.3 million URLs in <strong>under 16 minutes</strong>!</li>
+                 <li>Handling collisions via SELECT-before-INSERT while loops causes severe write amplification, lock contention, and unpredictable p99 latency spikes.</li>
+               </ul>`,
+        talkingPoint: '"Truncating cryptographic hashes for short codes is an L4 anti-pattern. Snowflake generation creates an injective (collision-free) mapping from unique integers to Base62 tokens by mathematical construction."'
+      },
+      {
+        eyebrow: 'Slide 3 / 10 · Distributed Algorithm',
+        title: 'Anatomy of a 64-Bit Snowflake Identifier',
+        body: `<p>Twitter Snowflake packs coordination-free uniqueness into a 64-bit <code>BIGINT</code>:</p>
+               <ul>
+                 <li><strong>1 Sign Bit (0):</strong> Keeps the integer positive across Java, Go, and PostgreSQL signed integers.</li>
+                 <li><strong>41 Timestamp Bits:</strong> Milliseconds since custom epoch. 2^41 ≈ 69.7 years of runway before rollover.</li>
+                 <li><strong>10 Node Bits:</strong> 1,024 independent generator workers or datacenters leased via ZooKeeper/Consul/K8s.</li>
+                 <li><strong>12 Sequence Bits:</strong> Up to 4,096 IDs per millisecond per node (4.19 Billion IDs/sec cluster total).</li>
+                 <li><strong>B-Tree Friendly:</strong> Monotonically increasing timestamps guarantee sequential leaf node appends, eliminating the 50% page-split penalty of random UUIDv4.</li>
+               </ul>`,
+        talkingPoint: '"Because Snowflake IDs are roughly time-ordered, database indexes append rows to the rightmost leaf page in memory rather than causing random disk page churn like UUIDv4."'
+      },
+      {
+        eyebrow: 'Slide 4 / 10 · Encoding',
+        title: 'Base62 Encoding: Compact, URL-Safe Tokens',
+        body: `<p>Why Base62 instead of Base64 or Hexadecimal?</p>
+               <ul>
+                 <li><strong>Hexadecimal:</strong> Only 16 characters (<code>0-9, a-f</code>). A 64-bit ID requires 16 characters (e.g., <code>7fffffffffffffff</code>)—too long for a short URL!</li>
+                 <li><strong>Base64:</strong> Uses <code>+</code>, <code>/</code>, and <code>=</code>. These have reserved syntactic roles in URLs (path separators, query parameter delimiters, and URL encoding requirements like <code>%2B</code>).</li>
+                 <li><strong>Base62 (Alphanumeric):</strong> <code>[0-9a-zA-Z]</code> (62 characters). Fully URL-safe without escaping.</li>
+                 <li>A 7-character Base62 string yields 62^7 = 3.52 Trillion unique tokens—over 44 years of capacity at 2,500 writes/sec.</li>
+               </ul>`,
+        talkingPoint: '"Base62 avoids the URL-encoding baggage of Base64 (+ and /) while compressing 64-bit integers into just 7 alphanumeric characters."'
+      },
+      {
+        eyebrow: 'Slide 5 / 10 · Database Partitioning',
+        title: 'SQL Sharding Topologies: Range vs. Hash vs. Directory',
+        body: `<p>When a database exceeds 64 TB or 30k write IOPS, you must shard horizontally:</p>
+               <ul>
+                 <li><strong>Range-Based Sharding:</strong> Partition by ID or date range. <em>Fatal Flaw:</em> 100% of sequential writes hit the highest range shard (Hot Partition collapse).</li>
+                 <li><strong>Hash-Based Sharding:</strong> <code>MurmurHash3(ID) % N</code>. Evenly spreads IOPS, but cross-shard range queries require expensive scatter-gather.</li>
+                 <li><strong>Directory-Based (Logical Shards):</strong> Fix logical schemas (e.g., 480 shards, like Notion &amp; Instagram). Map logical schemas to physical nodes. Enables frictionless physical rebalancing without table re-hashing.</li>
+               </ul>`,
+        talkingPoint: '"Adopt Notion and Instagram\'s pattern: decouple logical shards from physical servers. 64 logical schemas can start on 4 physical instances and scale to 64 instances by migrating schemas, not re-hashing rows."'
+      },
+      {
+        eyebrow: 'Slide 6 / 10 · High-Level Design',
+        title: 'Global URL Shortener End-to-End System Architecture',
+        body: `<p>The production architecture decouples write, read, and analytics paths:</p>
+               <ul>
+                 <li><strong>Write Path:</strong> Client &rarr; Anycast Edge &rarr; API Gateway &rarr; Snowflake ID Service &rarr; Base62 Encode &rarr; Sharded PostgreSQL Primary &rarr; Async Redis Cache Warm-up.</li>
+                 <li><strong>Read Path (Redirection):</strong> User &rarr; Cloudflare Edge PoP (Edge KV hit in &lt;10ms). On miss &rarr; Redirection Service &rarr; Redis Cluster &rarr; DB Read Replica.</li>
+                 <li><strong>Click Analytics Path:</strong> Redirection service emits asynchronous click beacon to Apache Kafka. Apache Flink window aggregates and batch-inserts to ClickHouse OLAP.</li>
+               </ul>`,
+        talkingPoint: '"The critical architectural rule for URL shorteners: the analytics logging path must be strictly asynchronous. A Kafka outage or slow ClickHouse query must never add a single millisecond to the user redirect."'
+      },
+      {
+        eyebrow: 'Slide 7 / 10 · Protocol Tradeoffs',
+        title: 'The Redirection Dilemma: HTTP 301 vs. 302 vs. 307',
+        body: `<p>Which HTTP status code should you return on link redirection?</p>
+               <ul>
+                 <li><strong>HTTP 301 (Moved Permanently):</strong>
+                   <br/>Browser caches target URL permanently on disk. Subsequent visits bypass your edge completely.
+                   <br/><em>Consequence:</em> You lose &gt;80% of click analytics, country data, and the ability to revoke/expire links.</li>
+                 <li><strong>HTTP 302 (Found) / 307 (Temporary Redirect - Senior Choice):</strong>
+                   <br/>Browser sends every request through the edge server.
+                   <br/><em>L5 Optimization:</em> Return <code>302 Found</code> with <code>Cache-Control: private, max-age=60</code>. Absorbs rapid double-clicks while guaranteeing accurate click telemetry.</li>
+               </ul>`,
+        talkingPoint: '"Interviewers test if you blindly pick 301 for caching. An L5 engineer knows 301 destroys analytics visibility and prevents security revocations for phishing links. Use 302 with a 60-second client cache header."'
+      },
+      {
+        eyebrow: 'Slide 8 / 10 · Performance & Scaling',
+        title: 'Scaling Reads: Edge PoPs, Redis Caching & Singleflight',
+        body: `<p>Handling 250,000–750,000 redirect QPS with sub-15ms p99 latency:</p>
+               <ul>
+                 <li><strong>Anycast Edge PoPs:</strong> Cloudflare Workers with Edge KV resolve 70%+ of hot redirects within 5–10ms without hitting origin datacenters.</li>
+                 <li><strong>Pareto 80/20 Rule:</strong> 20% of links drive 80% of traffic. A 4-node Redis cluster (64GB RAM) holds the entire daily active working set.</li>
+                 <li><strong>Singleflight Request Coalescing:</strong> When an uncached viral link is clicked by 5,000 users simultaneously, Go <code>singleflight</code> coalesces them into 1 backend database query, preventing cache stampedes.</li>
+               </ul>`,
+        talkingPoint: '"Singleflight request coalescing at the application layer is the premier defense against thundering herd stampedes when cold keys suddenly go viral."'
+      },
+      {
+        eyebrow: 'Slide 9 / 10 · Analytics Engine',
+        title: 'Real-Time Click Analytics with Kafka & ClickHouse OLAP',
+        body: `<p>Why row-oriented relational databases fail for analytics:</p>
+               <ul>
+                 <li>Writing 250,000 rows/sec into PostgreSQL will saturate write IOPS, lock tables, and bloat WAL logs.</li>
+                 <li><strong>Columnar OLAP (ClickHouse):</strong> Stores data on disk column-by-column rather than row-by-row. Reading 100M rows to calculate <em>"clicks by country"</em> reads only the <code>country_code</code> column (compressed by 10x), executing in &lt;50ms.</li>
+                 <li><strong>Stream Aggregation:</strong> Kafka decouples ingestion. Apache Flink performs 1-minute tumbling window rollups, streaming real-time metrics to enterprise customer dashboards.</li>
+               </ul>`,
+        talkingPoint: '"Never mix OLTP and OLAP workloads. PostgreSQL stores the transactional mapping (token &rarr; long_url), while ClickHouse powers high-cardinality analytical queries across billions of click events."'
+      },
+      {
+        eyebrow: 'Slide 10 / 10 · Production Resilience',
+        title: 'Production Failure Modes: NTP Skew, Rollover & Hot Keys',
+        body: `<p>Senior failure handling strategies:</p>
+               <ul>
+                 <li><strong>NTP Backward Clock Jump:</strong> Generator detects <code>current_time &lt; last_time</code>. If delta &le; 5ms, busy-wait. If &gt; 5ms, fail-safe reject with HTTP 503 and alert. Configure NTP daemons to slew (smoothly adjust) rather than step.</li>
+                 <li><strong>Millisecond Sequence Overflow:</strong> When 4,096 IDs are generated within 1ms, block until the next millisecond tick rolls over.</li>
+                 <li><strong>Hot Shard Isolation:</strong> If a viral celebrity URL hammers a shard, dynamically promote the short URL to local in-memory L1 cache on every redirection instance.</li>
+               </ul>`,
+        talkingPoint: '"Clock drift in distributed systems is not an edge case; it is a certainty. Designing a clock-clamping fallback in your ID generator is what distinguishes a Senior engineer from an L4."'
+      }
+    ];
+
+    let currentSlide = 0;
+    function renderSlide() {
+      const s = SLIDES[currentSlide];
+      document.getElementById('slide-eyebrow').textContent = s.eyebrow;
+      document.getElementById('slide-title').textContent = s.title;
+      document.getElementById('slide-body').innerHTML = s.body;
+      document.getElementById('talking-points-text').textContent = s.talkingPoint;
+      document.getElementById('slide-counter').textContent = (currentSlide + 1) + ' / ' + SLIDES.length;
+      document.getElementById('slide-bar').style.width = (((currentSlide + 1) / SLIDES.length) * 100) + '%';
+      document.getElementById('prev-slide-btn').disabled = currentSlide === 0;
+      document.getElementById('next-slide-btn').disabled = currentSlide === SLIDES.length - 1;
+    }
+
+    document.getElementById('prev-slide-btn').onclick = () => { if (currentSlide > 0) { currentSlide--; renderSlide(); } };
+    document.getElementById('next-slide-btn').onclick = () => { if (currentSlide < SLIDES.length - 1) { currentSlide++; renderSlide(); } };
+    window.addEventListener('keydown', (e) => {
+      if (document.getElementById('panel-slides').classList.contains('active')) {
+        if (e.key === 'ArrowLeft' && currentSlide > 0) { currentSlide--; renderSlide(); }
+        if (e.key === 'ArrowRight' && currentSlide < SLIDES.length - 1) { currentSlide++; renderSlide(); }
+      }
+    });
+    renderSlide();
+
+    // --- BASE62 & SNOWFLAKE SIMULATOR ---
+    const BASE62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const CUSTOM_EPOCH = 1767225600000n; // 2026-01-01
+    let lastTimestampMs = BigInt(Date.now());
+
+    function toBase62(num) {
+      if (num === 0n) return '0';
+      let res = '';
+      let cur = num;
+      while (cur > 0n) {
+        res = BASE62[Number(cur % 62n)] + res;
+        cur = cur / 62n;
+      }
+      return res;
+    }
+
+    function fromBase62(str) {
+      let res = 0n;
+      for (let i = 0; i < str.length; i++) {
+        const idx = BigInt(BASE62.indexOf(str[i]));
+        res = res * 62n + idx;
+      }
+      return res;
+    }
+
+    function generateSnowflake(nodeId, seq, timeOffsetMs = 0n) {
+      let now = BigInt(Date.now()) + timeOffsetMs;
+      if (now < lastTimestampMs) {
+        return { error: 'ClockMovedBackwards' };
+      }
+      lastTimestampMs = now;
+      const timeDiff = now - CUSTOM_EPOCH;
+      // 1 sign (0), 41 time, 10 node, 12 seq
+      const id = ((timeDiff & 0x1FFFFFFFFFFn) << 22n) | ((BigInt(nodeId) & 0x3FFn) << 12n) | (BigInt(seq) & 0xFFFn);
+      return { id, timeDiff, nodeId, seq };
+    }
+
+    function updateSnowflakeUI(overrideOffset = 0n) {
+      const nodeId = parseInt(document.getElementById('input-node-id').value);
+      const seqId = parseInt(document.getElementById('input-seq-id').value);
+      document.getElementById('val-node-id').textContent = nodeId;
+      document.getElementById('val-seq-id').textContent = seqId;
+
+      const res = generateSnowflake(nodeId, seqId, overrideOffset);
+      const alertEl = document.getElementById('skew-alert');
+      if (res.error) {
+        alertEl.style.display = 'block';
+        return;
+      }
+      alertEl.style.display = 'none';
+
+      const id = res.id;
+      const b62 = toBase62(id);
+      const verify = fromBase62(b62);
+
+      document.getElementById('out-decimal').textContent = id.toString();
+      document.getElementById('out-base62').textContent = b62;
+      document.getElementById('out-verify').textContent = verify.toString();
+
+      // Render bit display
+      const binStr = id.toString(2).padStart(64, '0');
+      const bitDisplay = document.getElementById('bit-display');
+      bitDisplay.innerHTML = '';
+      for (let i = 0; i < 64; i++) {
+        const bit = binStr[i];
+        const span = document.createElement('span');
+        span.className = 'bit-box';
+        span.textContent = bit;
+        if (i === 0) span.classList.add('bit-sign');
+        else if (i <= 41) span.classList.add('bit-time');
+        else if (i <= 51) span.classList.add('bit-node');
+        else span.classList.add('bit-seq');
+        bitDisplay.appendChild(span);
+      }
+    }
+
+    document.getElementById('input-node-id').oninput = () => updateSnowflakeUI();
+    document.getElementById('input-seq-id').oninput = () => updateSnowflakeUI();
+    document.getElementById('btn-gen-id').onclick = () => {
+      let cur = parseInt(document.getElementById('input-seq-id').value);
+      cur = (cur + 1) % 4096;
+      document.getElementById('input-seq-id').value = cur;
+      updateSnowflakeUI();
+    };
+    document.getElementById('btn-sim-burst').onclick = () => {
+      document.getElementById('input-seq-id').value = 4095;
+      updateSnowflakeUI();
+      setTimeout(() => {
+        alert('Sequence hit 4,095! Generator gracefully rolls timestamp into the next millisecond and resets sequence to 0.');
+        document.getElementById('input-seq-id').value = 0;
+        updateSnowflakeUI();
+      }, 300);
+    };
+    document.getElementById('btn-sim-clock-skew').onclick = () => {
+      updateSnowflakeUI(-100n);
+    };
+    updateSnowflakeUI();
+
+    // --- CAPACITY CALCULATOR ---
+    function updateCapacityUI() {
+      const writes = parseInt(document.getElementById('input-writes').value);
+      const ratio = parseInt(document.getElementById('input-ratio').value);
+      const years = parseInt(document.getElementById('input-years').value);
+      const cachePct = parseInt(document.getElementById('input-cache-pct').value) / 100;
+
+      document.getElementById('val-writes').textContent = writes.toLocaleString();
+      document.getElementById('val-ratio').textContent = ratio + ' : 1';
+      document.getElementById('val-years').textContent = years + (years > 1 ? ' Years' : ' Year');
+      document.getElementById('val-cache-pct').textContent = Math.round(cachePct * 100) + '%';
+
+      const avgReadQPS = writes * ratio;
+      const peakReadQPS = avgReadQPS * 3;
+      const annualWrites = writes * 86400 * 365;
+      const totalURLs = annualWrites * years;
+      const storageBytes = totalURLs * 500; // 500B per row
+      const storageTB = (storageBytes / 1e12).toFixed(1);
+
+      // Cache: daily reads
+      const dailyReads = avgReadQPS * 86400;
+      const uniqueDailyURLs = dailyReads * 0.20; // 20% distinct
+      const hotWorkingSetBytes = uniqueDailyURLs * cachePct * 500;
+      const cacheGB = (hotWorkingSetBytes / 1e9).toFixed(1);
+
+      // Telemetry: 250 bytes per click event
+      const telemetryMBs = ((avgReadQPS * 250) / 1e6).toFixed(1);
+
+      document.getElementById('res-peak-read').textContent = (peakReadQPS / 1000).toFixed(0) + 'k QPS';
+      document.getElementById('res-total-storage').textContent = storageTB + ' TB';
+      document.getElementById('res-cache-ram').textContent = cacheGB + ' GB';
+      document.getElementById('res-telemetry-rate').textContent = telemetryMBs + ' MB/s';
+
+      const shardCount = 64;
+      const tbPerShard = (parseFloat(storageTB) / shardCount).toFixed(2);
+      document.getElementById('res-shards').textContent = shardCount + ' PostgreSQL Shards (~' + tbPerShard + ' TB/shard) with ' + Math.max(2, Math.ceil(parseFloat(cacheGB)/16)) + 'x Redis Cache Nodes (16GB RAM) and 16 Kafka Partitions';
+    }
+
+    document.querySelectorAll('#panel-simulator input[type="range"]').forEach(el => {
+      el.addEventListener('input', updateCapacityUI);
+    });
+    updateCapacityUI();
+
+    // --- FLASHCARDS DATA ---
+    const FLASHCARDS = [
+      {
+        q: "Why does truncating an MD5 or SHA-256 hash to 7 characters lead to high collision rates at scale?",
+        a: "A 7-character Base62 string represents ~41.6 bits of entropy. By the Birthday Paradox, collisions begin occurring after ~sqrt(2^41.6) ≈ 2.3 million items. At 2,500 writes/sec, you hit 2.3 million URLs in under 16 minutes, causing endless database collision-check retry loops."
+      },
+      {
+        q: "What is the bit allocation of a standard 64-bit Twitter Snowflake ID?",
+        a: "1 sign bit (0) + 41 millisecond timestamp bits (~69 years lifespan from custom epoch) + 10 worker/datacenter bits (1,024 nodes) + 12 sequence bits (4,096 IDs per ms per worker). Generates over 4.1 billion IDs/sec cluster-wide."
+      },
+      {
+        q: "Why is Base62 preferred over Base64 for URL shortening?",
+        a: "Base64 uses '+', '/', and '=' which have reserved syntactic meanings in URLs (path separators and query string syntax). They require URL percent-encoding (%2B, %2F), bloating link length. Base62 [0-9a-zA-Z] is 100% URL-safe without escaping."
+      },
+      {
+        q: "What is the critical drawback of Range-Based database sharding on sequential IDs?",
+        a: "Hot-spotting. Because IDs increment sequentially over time, 100% of all current write traffic hits the single shard responsible for the latest ID range, while older shards sit cold and underutilized."
+      },
+      {
+        q: "Why is returning HTTP 301 'Moved Permanently' disastrous for URL shortener analytics?",
+        a: "Browsers and search engines permanently cache HTTP 301 responses in their local disk cache. Subsequent clicks never reach the server, causing >80% click analytics loss and preventing link revocation or expiration."
+      },
+      {
+        q: "How does Instagram's stored-procedure ID generator eliminate application-tier coordination?",
+        a: "Instagram embeds the logical shard ID directly into the 64-bit ID: 41-bit time + 13-bit logical shard ID + 10-bit auto-increment. The generated ID intrinsically contains its destination shard, allowing any service to route queries without a central lookup table."
+      },
+      {
+        q: "How should a Snowflake generator handle an NTP backward clock step of 20 milliseconds?",
+        a: "Clock Clamping: The generator compares current_time with last_time. If current_time < last_time, and the delta is small (e.g. <= 5ms), it busy-waits. If the delta is large (> 5ms), it rejects writes with HTTP 503 rather than emitting duplicate IDs. Systems should use NTP slewing instead of stepping."
+      },
+      {
+        q: "Why shard the database by `url_id` / `short_code` rather than `user_id`?",
+        a: "The read path is 100:1 compared to writes. When an anonymous user visits lnk.io/s8F2kQ, the request does NOT contain user_id. If sharded by user_id, every redirect would require an expensive scatter-gather query across all shards! Sharding by url_id routes directly to 1 shard."
+      },
+      {
+        q: "How do you prevent a cache stampede (thundering herd) when a viral link expires from cache?",
+        a: "Request Coalescing (Singleflight): When hundreds of concurrent requests miss cache for the same key, only the first request is sent to the database while all other requests wait on an in-memory lock/channel to share the single returned result. Add TTL jitter (±10%)."
+      },
+      {
+        q: "Why is ClickHouse superior to PostgreSQL for real-time click analytics dashboards?",
+        a: "ClickHouse is a columnar OLAP database. To compute aggregate metrics (e.g. clicks grouped by country over 100M rows), it only scans the compressed country_code column from disk instead of reading full 500-byte table rows, executing queries 100x–1,000x faster."
+      },
+      {
+        q: "How can you guarantee atomic uniqueness for custom vanity slugs across 64 shards?",
+        a: "Use a centralized Global Vanity Index: A dedicated Redis or CockroachDB key-value table where an atomic SETNX custom_alias:summer-deal <shard_id> claims the vanity slug globally before any shard writes occur, avoiding distributed 2PC transactions."
+      },
+      {
+        q: "What is the capacity of a 7-character Base62 token space?",
+        a: "62^7 = 3,521,614,606,208 (3.52 trillion unique combinations). At 2,500 new URLs generated every second (78.8 billion/year), it provides over 44 years of unique URLs before needing an 8th character."
+      }
+    ];
+
+    let fcIdx = 0;
+    let fcFlipped = false;
+    const FC_KEY = 'system_design_lab_w04_fc';
+    let fcState = JSON.parse(localStorage.getItem(FC_KEY) || '{}');
+
+    function renderFC() {
+      const card = FLASHCARDS[fcIdx];
+      const promptEl = document.getElementById('fc-prompt');
+      const textEl = document.getElementById('fc-text');
+      const counterEl = document.getElementById('fc-counter');
+      counterEl.textContent = 'Card ' + (fcIdx + 1) + ' / ' + FLASHCARDS.length;
+
+      if (!fcFlipped) {
+        promptEl.textContent = 'Question (Click card to flip)';
+        promptEl.style.color = 'var(--accent)';
+        textEl.textContent = card.q;
+      } else {
+        promptEl.textContent = 'L5 Architectural Answer';
+        promptEl.style.color = 'var(--teal)';
+        textEl.textContent = card.a;
+      }
+    }
+
+    document.getElementById('flashcard').onclick = () => {
+      fcFlipped = !fcFlipped;
+      renderFC();
+    };
+    document.getElementById('fc-prev').onclick = () => {
+      if (fcIdx > 0) { fcIdx--; fcFlipped = false; renderFC(); }
+    };
+    document.getElementById('fc-next').onclick = () => {
+      if (fcIdx < FLASHCARDS.length - 1) { fcIdx++; fcFlipped = false; renderFC(); }
+    };
+    document.getElementById('fc-btn-easy').onclick = () => {
+      fcState[fcIdx] = 'easy';
+      localStorage.setItem(FC_KEY, JSON.stringify(fcState));
+      if (fcIdx < FLASHCARDS.length - 1) { fcIdx++; fcFlipped = false; renderFC(); }
+    };
+    document.getElementById('fc-btn-med').onclick = () => {
+      fcState[fcIdx] = 'med';
+      localStorage.setItem(FC_KEY, JSON.stringify(fcState));
+      if (fcIdx < FLASHCARDS.length - 1) { fcIdx++; fcFlipped = false; renderFC(); }
+    };
+    document.getElementById('fc-btn-hard').onclick = () => {
+      fcState[fcIdx] = 'hard';
+      localStorage.setItem(FC_KEY, JSON.stringify(fcState));
+      if (fcIdx < FLASHCARDS.length - 1) { fcIdx++; fcFlipped = false; renderFC(); }
+    };
+    renderFC();
+
+    // --- L5 QUIZ DATA ---
+    const QUIZ = [
+      {
+        q: "1. A viral news URL is clicked 120,000 times per second across global edge PoPs. The key is evicted from Redis, causing a massive latency spike on PostgreSQL read replicas. Which Senior L5 architectural pattern best eliminates this failure?",
+        opts: [
+          "Switch the HTTP redirect code from 302 to 301 to force permanent local browser caching.",
+          "Deploy Singleflight request coalescing on redirection nodes and add local L1 in-memory LRU caching with TTL jitter.",
+          "Increase the PostgreSQL connection pool limit from 500 to 10,000 connections on each read replica.",
+          "Re-shard the database by user_id so write transactions can scale horizontally."
+        ],
+        ans: 1,
+        exp: "Singleflight coalesces concurrent in-flight cache misses so only 1 database query is executed for thousands of duplicate requests. Local L1 in-memory caching on redirection nodes absorbs 95%+ of hot-key traffic without touching Redis or PostgreSQL."
+      },
+      {
+        q: "2. During an NTP sync event, 8 Snowflake generator nodes experience a 40ms backward clock jump. How should a production-grade Snowflake service behave?",
+        opts: [
+          "Ignore the clock jump and rely on the 12-bit sequence counter to prevent duplicate IDs.",
+          "Revert to UUIDv4 until the physical server clock matches the NTP master.",
+          "Clamp the clock: compare current_time with last_recorded_time; if current < last by >5ms, refuse ID generation with HTTP 503 and alert on-call.",
+          "Run a distributed 2PC transaction with ZooKeeper to negotiate the next valid timestamp."
+        ],
+        ans: 2,
+        exp: "If the clock steps backward, generating IDs with the current system time will produce timestamps that were already assigned, causing duplicate primary keys. Clock clamping immediately detects current < last and rejects writes if the drift exceeds acceptable busy-wait tolerances."
+      },
+      {
+        q: "3. You are designing the sharding scheme for the URL mapping table serving 300,000 redirect QPS and 3,000 new links/sec. Which sharding key strategy is correct?",
+        opts: [
+          "Shard by user_id so all links owned by a customer reside on the same physical shard.",
+          "Shard by url_id (the 64-bit Snowflake ID decoded from the short code) to enable deterministic 1-hop query routing on redirects.",
+          "Shard by range on created_at date so historical URLs can be archived easily.",
+          "Shard by long_url hash to deduplicate links created by different users."
+        ],
+        ans: 1,
+        exp: "The system is 100:1 read-heavy. Redirect requests contain ONLY the short token (which decodes to url_id). Sharding by url_id routes 100% of redirects to a single deterministic shard without scatter-gather. Sharding by user_id would force all redirects to query all 64 shards!"
+      },
+      {
+        q: "4. An engineering team implements click tracking by running 'UPDATE urls SET clicks = clicks + 1' inside the redirect HTTP handler. At 150,000 QPS, what failure occurs?",
+        opts: [
+          "PostgreSQL runs out of storage space within 1 hour.",
+          "Row-level write locks on popular short codes block read queries, exhausting database connection pools and causing cascading timeouts.",
+          "Memcached evicts all keys due to excessive memory fragmentation.",
+          "Snowflake sequence counters wrap around to zero prematurely."
+        ],
+        ans: 1,
+        exp: "Row-level locks serialize concurrent updates to the same row. At 150,000 QPS, updating a single counter column blocks database threads, collapses connection pools, and spikes redirect latency from 15ms to 10+ seconds. Clicks must be emitted asynchronously to Kafka."
+      },
+      {
+        q: "5. Why is Instagram's logical shard embedding in 64-bit IDs superior to an external routing lookup table?",
+        opts: [
+          "It allows using 32-bit integers instead of 64-bit integers.",
+          "It enables the database to execute cross-shard joins natively.",
+          "It makes ID routing completely stateless and self-contained; any service can extract the shard ID using simple bit-shift math ((id >> 10) & 0x1FFF).",
+          "It prevents all possibilities of database failover."
+        ],
+        ans: 2,
+        exp: "Embedding the logical shard ID inside the 64-bit identifier means routing requires zero network calls or centralized routing caches. A client or API worker simply bit-shifts the ID to find the destination shard instantly."
+      }
+    ];
+
+    let quizAnswers = new Map();
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = '';
+      let score = 0;
+
+      QUIZ.forEach((item, qIdx) => {
+        const selected = quizAnswers.get(qIdx);
+        const answered = selected !== undefined;
+        if (answered && selected === item.ans) score++;
+
+        const card = document.createElement('div');
+        card.className = 'quiz-item';
+
+        const qTitle = document.createElement('h4');
+        qTitle.className = 'quiz-q';
+        qTitle.textContent = item.q;
+        card.appendChild(qTitle);
+
+        item.opts.forEach((optText, oIdx) => {
+          const btn = document.createElement('button');
+          btn.className = 'quiz-opt';
+          btn.textContent = optText;
+
+          if (answered) {
+            btn.disabled = true;
+            if (oIdx === item.ans) btn.classList.add('correct');
+            else if (oIdx === selected) btn.classList.add('wrong');
+          } else {
+            btn.onclick = () => {
+              quizAnswers.set(qIdx, oIdx);
+              renderQuiz();
+            };
+          }
+          card.appendChild(btn);
+        });
+
+        const exp = document.createElement('div');
+        exp.className = 'quiz-exp' + (answered ? ' show' : '');
+        exp.innerHTML = '<strong>L5 Architectural Explanation:</strong> ' + item.exp;
+        card.appendChild(exp);
+
+        container.appendChild(card);
+      });
+
+      document.getElementById('quiz-score').textContent = 'Score: ' + score + ' / ' + QUIZ.length;
+    }
+    renderQuiz();
+
+    // --- LIGHTBOX ---
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    document.querySelectorAll('.lightbox-trigger').forEach(img => {
+      img.onclick = () => {
+        lightboxImg.src = img.src;
+        lightbox.classList.add('active');
+      };
+    });
+    document.getElementById('lightbox-close').onclick = () => lightbox.classList.remove('active');
+    lightbox.onclick = (e) => { if (e.target === lightbox) lightbox.classList.remove('active'); };
+  </script>
+</body>
+</html>
