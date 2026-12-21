@@ -16,7 +16,7 @@ An automated, 16-week **Senior Software Engineer System Design** curriculum pair
 | **01** | Rate Limiting & Load Shedding | Distributed API Gateway | [Published](./weeks/week-01/README.md) · [Interactive App](https://dteran24.github.io/system-design-lab/weeks/week-01/) |
 | **02** | Caching Patterns & Eviction | Distributed Multi-Tenant Cache | [Published](./weeks/week-02/README.md) · [Interactive App](https://dteran24.github.io/system-design-lab/weeks/week-02/) |
 | **03** | Consistent Hashing & Quorum Replication | Dynamo-Style Key-Value Store | [Published](./weeks/week-03/README.md) · [Interactive App](https://dteran24.github.io/system-design-lab/weeks/week-03/) |
-| 04 | SQL Sharding & Unique ID Generation | Global URL Shortener & Click Analytics | Upcoming |
+| **04** | SQL Sharding & Unique ID Generation | Global URL Shortener & Click Analytics | [Published](./weeks/week-04/README.md) · [Interactive App](https://dteran24.github.io/system-design-lab/weeks/week-04/) |
 | 05 | Idempotency & Transactional Outbox | Stripe-Style Payment Ledger | Upcoming |
 | 06 | Message Queues, DLQs & Backpressure | Multi-Channel Notification & Webhook Platform | Upcoming |
 | 07 | Geospatial Indexing (Quadtree / Geohash / H3) | Real-Time Driver Dispatch | Upcoming |
