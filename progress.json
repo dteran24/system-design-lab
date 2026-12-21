@@ -111,8 +111,8 @@
         "assets/sql-sharding-snowflake-ids.jpg",
         "assets/global-url-shortener-hld.jpg"
       ],
-      "issue_number": null,
-      "issue_url": null
+      "issue_number": 7,
+      "issue_url": "https://github.com/dteran24/system-design-lab/issues/7"
     }
   ]
 }
