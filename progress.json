@@ -1,11 +1,12 @@
 {
-  "last_updated": "2026-12-21",
-  "next_week": 5,
+  "last_updated": "2026-12-28",
+  "next_week": 6,
   "completed_weeks": [
     1,
     2,
     3,
-    4
+    4,
+    5
   ],
   "weak_spots": [],
   "used_resource_urls": [
@@ -47,7 +48,17 @@
     "https://medium.com/pinterest-engineering/sharding-pinterest-how-we-scaled-our-mysql-fleet-3f341e96ca6f",
     "https://code.flickr.net/2010/02/08/ticket-servers-distributed-unique-primary-keys-on-the-cheap/",
     "https://www.hellointerview.com/learn/system-design/problem-breakdowns/bitly",
-    "https://vitess.io/docs/24.0/reference/features/sharding/"
+    "https://vitess.io/docs/24.0/reference/features/sharding/",
+    "https://stripe.com/blog/idempotency",
+    "https://stripe.dev/blog/ledger-stripe-system-for-tracking-and-validating-money-movement",
+    "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/",
+    "https://microservices.io/patterns/data/transactional-outbox.html",
+    "https://shopify.engineering/building-resilient-payment-systems",
+    "https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb",
+    "https://www.youtube.com/watch?v=JEvBx9b9yyE",
+    "https://www.youtube.com/watch?v=0aqDemJjv_8",
+    "https://www.youtube.com/watch?v=RKCxVK_cxlw",
+    "https://www.youtube.com/watch?v=eo2EBdSbO10"
   ],
   "drops": [
     {
@@ -113,6 +124,22 @@
       ],
       "issue_number": 7,
       "issue_url": "https://github.com/dteran24/system-design-lab/issues/7"
+    },
+    {
+      "week": 5,
+      "slug": "week-05",
+      "published_at": "2026-12-28",
+      "burn_mode": "standard",
+      "building_block": "Idempotency & Transactional Outbox",
+      "case_study": "Stripe-Style Payment Ledger",
+      "summary": "Atomic idempotency keys with payload fingerprinting and leasing, dual-write elimination via Transactional Outbox and Debezium WAL log tailing, immutable double-entry bookkeeping (Debits = Credits), and automated bank settlement reconciliation.",
+      "pages_url": "https://dteran24.github.io/system-design-lab/weeks/week-05/",
+      "diagrams": [
+        "assets/idempotency-outbox-mechanics.jpg",
+        "assets/stripe-payment-ledger-hld.jpg"
+      ],
+      "issue_number": null,
+      "issue_url": null
     }
   ]
 }
